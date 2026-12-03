@@ -154,7 +154,7 @@ class Spider(Spider):
         # 封面链接里没有文字、标题链接里没有图，两个都对不上就整页空白。
         # 现在改成：先找所有影片链接，再在链接前后 1500 字符里找标题和封面。
         out, seen = [], set()
-        for m in re.finditer(r'href=["\']([^"\']*?/en/movies/[^"\']+\.html)["\']', text):
+        for m in re.finditer(r'href=["\']([^"\']*?/movies/[^"\']+\.html)["\']', text):
             raw_href = m.group(1)
             href = self._fix(raw_href)
             if href in seen: continue
@@ -267,8 +267,10 @@ class Spider(Spider):
         return {"list": [{"vod_id": did, "vod_name": name, "vod_pic": pic, "vod_director": director, "vod_actor": actor, "vod_remarks": remarks, "vod_year": year, "vod_area": area, "vod_tag": tags, "vod_content": content or name, "vod_play_from": "Marc Dorcel", "vod_play_url": "#".join(["%s$%s" % (p, did) for p in _PLAYER_ORDER])}]}
     def searchContentPage(self, key, quick, pg):
         pg = int(pg or 1)
-        url = self.host if pg == 1 else self._fix("page/%d/" % pg)
-        text = self._post(url, {"do": "search", "subaction": "search", "story": key})
+        # 站搜 POST 到 m 站根目录会被 302 到桌面站，参数丢了就只剩首页；直接 POST 到桌面站的搜索地址
+        base = self.host.replace("://m.", "://")
+        url = base.rstrip("/") + "/index.php?do=search&subaction=search"
+        text = self._post(url, {"do": "search", "subaction": "search", "story": key, "search_start": pg - 1, "result_from": (pg - 1) * 24 + 1})
         # 只保留 Marc Dorcel 的：详情页里出现 Marc Dorcel 的才留
         out = []
         for item in self._videos(text):
