@@ -415,15 +415,6 @@
       "filterable": 1
     },
     {
-      "key": "5x5x_yingyuan",
-      "name": "5x5x影院",
-      "type": 3,
-      "api": "./py/5x5x_yingyuan.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
-    {
       "key": "911_shipin",
       "name": "911视频",
       "type": 3,
@@ -1166,15 +1157,6 @@
       "name": "兔岛影院",
       "type": 3,
       "api": "./py/tudaoyingyuan.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
-    {
-      "key": "bajieyingshi",
-      "name": "八戒影视",
-      "type": 3,
-      "api": "./py/bajieyingshi.py",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1
@@ -2521,15 +2503,6 @@
       "filterable": 1
     },
     {
-      "key": "e_laopingguo",
-      "name": "E佬苹果",
-      "type": 3,
-      "api": "./py/e_laopingguo.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
-    {
       "key": "yixi",
       "name": "一席",
       "type": 3,
@@ -2543,15 +2516,6 @@
       "name": "小苹果",
       "type": 3,
       "api": "./py/xiaopingguo.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
-    {
-      "key": "mifan",
-      "name": "米饭",
-      "type": 3,
-      "api": "./py/mifan.py",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1
