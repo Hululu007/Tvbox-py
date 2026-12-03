@@ -32,8 +32,8 @@ _CF_WORDS = ["just a moment", "attention required", "please verify you are human
 # （按页面里 .fplay 区块的顺序，也是 Watch | Player 1-4 的顺序）：
 # Player 1 = #video2_container = filmcdm.top/e/<id>，用户抓到的 m3u8 就是它出的
 # Player 2 = #video3_container = playmogo.com/e/<id>
-# Player 3 = #video_container  = morencius.com/embed/<id>
-# Player 4 = #trailer_container = voe.sx/e/<id>，云端实测播起来过
+# Player 3 = #video_container  = morencius.com/embed/<id>，但有的片子后面没有 ID（如 Impulses 5），这时这条就是死的
+# Player 4 = #trailer_container = voe.sx/e/<id>，云端实测播起来过；有的片子换成 s2.filmcdn.top/e/<id>（如 Impulses 5）
 # 嵌套地址不在 <iframe> 里，而在点击才执行的 JS 里：s2.src = "https://.../e/..."
 # 所以爬虫要从 JS 里按容器名取嵌套地址，再 parse=1 交回播放器嗅探，
 # 不能只找页面上现成的 <iframe>，否则只能拿到 Player 1 那一个
@@ -136,7 +136,10 @@ class Spider(Spider):
         # .invalid 是保留域名，永远解析不出来，页面里出现就是占位假地址
         if not s: return True
         low = s.lower()
-        return any(w in low for w in _BAD_URLS)
+        if any(w in low for w in _BAD_URLS): return True
+        # 嵌套地址后面没有影片 ID（如 morencius.com/embed/，Impulses 5 的 Player 3 就是这样），点开也是空页
+        path = low.split("?", 1)[0].rstrip("/")
+        return path.endswith("/embed") or path.endswith("/e")
     def _pic(self, s):
         for k in ["data-src", "data-original", "data-lazy-src", "src"]:
             m = re.search(r'<img[^>]+%s=["\']([^"\']+)' % k, s)
@@ -302,8 +305,8 @@ class Spider(Spider):
         cont = _PLAYER_CONTAINER.get(str(flag).strip())
         if cont and cont in players:
             return {"parse": 1, "playUrl": "", "url": players[cont], "header": getattr(self, "mheaders", {})}
-        # 兜底：页面里有任何 filmcdm / voe / playmogo / morencius 嵌套地址，先拿第一个
-        for m in re.finditer(r'(https?://[^\s"\'<>]*(?:filmcdm\.top|voe\.sx|playmogo\.com|morencius\.com)[^\s"\'<>]*)', text):
+        # 兜底：页面里有任何 filmcdm / filmcdn / voe / playmogo / morencius 嵌套地址，先拿第一个
+        for m in re.finditer(r'(https?://[^\s"\'<>]*(?:filmcdm\.top|filmcdn\.top|voe\.sx|playmogo\.com|morencius\.com)[^\s"\'<>]*)', text):
             u = self._fix(html.unescape(m.group(1)).strip())
             if self._is_ad(u) or self._is_cf(u) or self._is_bad_url(u): continue
             if u.endswith(".m3u8") or u.endswith(".mp4"):
