@@ -1,1 +1,436 @@
-{"sites":[{"api":"./py/xmovix_marc_dorcel.py","filterable":1,"key":"xmovix_marc_dorcel","name":"Marc Dorcel","quickSearch":1,"searchable":1,"type":3},{"api":"./py/hdys_oumeizhongzi.py","filterable":1,"key":"hdys_oumeizhongzi","name":"欧美中字","quickSearch":1,"searchable":1,"type":3},{"api":"./py/UU_modified.py","filterable":1,"key":"uu","name":"UU","quickSearch":1,"searchable":1,"type":3},{"api":"./py/one_modified.py","filterable":1,"key":"one","name":"ONE一个","quickSearch":1,"searchable":1,"type":3},{"api":"./py/upload-d252638d_modified.py","filterable":1,"key":"yuese","name":"月色视频","quickSearch":1,"searchable":1,"type":3},{"api":"./py/upload-4313b8fb_modified.py","filterable":1,"key":"hanxiucao2","name":"含羞草2","quickSearch":1,"searchable":1,"type":3},{"api":"./py/linkimport.py","filterable":1,"key":"linkimport","name":"链接导入","quickSearch":1,"searchable":1,"type":3}]}
+{
+ "sites": [
+  {
+   "api": "./py/xmovix_marc_dorcel.py",
+   "filterable": 1,
+   "key": "xmovix_marc_dorcel",
+   "name": "Marc Dorcel",
+   "quickSearch": 1,
+   "searchable": 1,
+   "type": 3
+  },
+  {
+   "api": "./py/hdys_oumeizhongzi.py",
+   "filterable": 1,
+   "key": "hdys_oumeizhongzi",
+   "name": "欧美中字",
+   "quickSearch": 1,
+   "searchable": 1,
+   "type": 3
+  },
+  {
+   "api": "./py/UU_modified.py",
+   "filterable": 1,
+   "key": "uu",
+   "name": "UU",
+   "quickSearch": 1,
+   "searchable": 1,
+   "type": 3
+  },
+  {
+   "api": "./py/one_modified.py",
+   "filterable": 1,
+   "key": "one",
+   "name": "ONE一个",
+   "quickSearch": 1,
+   "searchable": 1,
+   "type": 3
+  },
+  {
+   "api": "./py/upload-d252638d_modified.py",
+   "filterable": 1,
+   "key": "yuese",
+   "name": "月色视频",
+   "quickSearch": 1,
+   "searchable": 1,
+   "type": 3
+  },
+  {
+   "api": "./py/upload-4313b8fb_modified.py",
+   "filterable": 1,
+   "key": "hanxiucao2",
+   "name": "含羞草2",
+   "quickSearch": 1,
+   "searchable": 1,
+   "type": 3
+  },
+  {
+   "api": "./py/linkimport.py",
+   "filterable": 1,
+   "key": "linkimport",
+   "name": "链接导入",
+   "quickSearch": 1,
+   "searchable": 1,
+   "type": 3
+  },
+  {
+   "key": "avgc9",
+   "name": "AVGC9",
+   "type": 3,
+   "api": "./py/avgc9.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "jiu_li",
+   "name": "jiu_li",
+   "type": 3,
+   "api": "./py/jiu_li.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "roushipin",
+   "name": "肉視頻",
+   "type": 3,
+   "api": "./py/roushipin.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "luji",
+   "name": "luji",
+   "type": 3,
+   "api": "./py/luji.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "91porn_jingxuan",
+   "name": "91PORN精选",
+   "type": 3,
+   "api": "./py/91porn_jingxuan.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "xx6nj",
+   "name": "xx6nj",
+   "type": 3,
+   "api": "./py/xx6nj.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "huangsecangku_yaseporn",
+   "name": "黄色仓库-yaseporn",
+   "type": 3,
+   "api": "./py/huangsecangku_yaseporn.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "tingyou",
+   "name": "听友",
+   "type": 3,
+   "api": "./py/tingyou.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "ximalaya",
+   "name": "ximalaya",
+   "type": 3,
+   "api": "./py/ximalaya.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "55_yingyuan",
+   "name": "55影院",
+   "type": 3,
+   "api": "./py/55_yingyuan.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "vidhub_yingshi",
+   "name": "VidHub影视",
+   "type": 3,
+   "api": "./py/vidhub_yingshi.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "xiariyingyuan",
+   "name": "夏日影院",
+   "type": 3,
+   "api": "./py/xiariyingyuan.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "kanxiyingshi",
+   "name": "看戏影视",
+   "type": 3,
+   "api": "./py/kanxiyingshi.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "wangfeimao",
+   "name": "网飞猫",
+   "type": 3,
+   "api": "./py/wangfeimao.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "aidianying",
+   "name": "Aidianying",
+   "type": 3,
+   "api": "./py/aidianying.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "feifanziyuan",
+   "name": "非凡资源",
+   "type": 3,
+   "api": "./py/feifanziyuan.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "hamiguadongman",
+   "name": "哈密瓜动漫",
+   "type": 3,
+   "api": "./py/hamiguadongman.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "heimaodongman",
+   "name": "黑猫动漫",
+   "type": 3,
+   "api": "./py/heimaodongman.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "juwuyingshi",
+   "name": "剧屋影视",
+   "type": 3,
+   "api": "./py/juwuyingshi.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "pengranxindong",
+   "name": "怦然心动",
+   "type": 3,
+   "api": "./py/pengranxindong.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "madouchuanmei_ai",
+   "name": "麻豆传媒AI",
+   "type": 3,
+   "api": "./py/madouchuanmei_ai.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "bilizhibo",
+   "name": "哔哩直播",
+   "type": 3,
+   "api": "./py/bilizhibo.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "zhibopingtai",
+   "name": "直播平台",
+   "type": 3,
+   "api": "./py/zhibopingtai.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "wushengduanju",
+   "name": "悟圣短剧",
+   "type": 3,
+   "api": "./py/wushengduanju.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "yingkeduanju",
+   "name": "映刻短剧",
+   "type": 3,
+   "api": "./py/yingkeduanju.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "guoguoduanju",
+   "name": "果果短剧",
+   "type": 3,
+   "api": "./py/guoguoduanju.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "dusheduanju",
+   "name": "毒舌短剧",
+   "type": 3,
+   "api": "./py/dusheduanju.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "hongdouduanju",
+   "name": "红豆短剧",
+   "type": 3,
+   "api": "./py/hongdouduanju.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "qianqianyinyue",
+   "name": "千千音乐",
+   "type": 3,
+   "api": "./py/qianqianyinyue.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "yingziyinyue",
+   "name": "影子音乐",
+   "type": 3,
+   "api": "./py/yingziyinyue.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "seqingtanzhen",
+   "name": "色情探针",
+   "type": 3,
+   "api": "./py/seqingtanzhen.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "591av",
+   "name": "591AV",
+   "type": 3,
+   "api": "./py/591av.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "93_he_1",
+   "name": "93合1",
+   "type": 3,
+   "api": "./py/93_he_1.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "234_zhibo",
+   "name": "234直播",
+   "type": 3,
+   "api": "./py/234_zhibo.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "missav",
+   "name": "MissAV",
+   "type": 3,
+   "api": "./py/missav.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "girigiri_aidongman",
+   "name": "girigiri愛動漫",
+   "type": 3,
+   "api": "./py/girigiri_aidongman.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "porntube",
+   "name": "porntube",
+   "type": 3,
+   "api": "./py/porntube.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "huangtaoduanju",
+   "name": "黄桃短剧",
+   "type": 3,
+   "api": "./py/huangtaoduanju.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "youliao",
+   "name": "有料",
+   "type": 3,
+   "api": "./py/youliao.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "huajieyingyuan",
+   "name": "花街影院",
+   "type": 3,
+   "api": "./py/huajieyingyuan.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "xb6v_dianying",
+   "name": "xb6v電影",
+   "type": 3,
+   "api": "./py/xb6v_dianying.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  }
+ ]
+}
