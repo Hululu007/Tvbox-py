@@ -4211,6 +4211,114 @@
    "searchable": 1,
    "quickSearch": 1,
    "filterable": 1
+  },
+  {
+   "key": "e_laopingguo",
+   "name": "E佬苹果",
+   "type": 3,
+   "api": "./py/e_laopingguo.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "yixi",
+   "name": "一席",
+   "type": 3,
+   "api": "./py/yixi.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "xiaopingguo",
+   "name": "小苹果",
+   "type": 3,
+   "api": "./py/xiaopingguo.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "mifan",
+   "name": "米饭",
+   "type": 3,
+   "api": "./py/mifan.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "mangguo_tv",
+   "name": "芒果TV",
+   "type": 3,
+   "api": "./py/mangguo_tv.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "mifun_dongman",
+   "name": "MiFun动漫",
+   "type": 3,
+   "api": "./py/mifun_dongman.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "xifuduanju",
+   "name": "喜福短剧",
+   "type": 3,
+   "api": "./py/xifuduanju.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "xingyaduanju",
+   "name": "星芽短剧",
+   "type": 3,
+   "api": "./py/xingyaduanju.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "yingtan_4k_xin",
+   "name": "影探4K(新)",
+   "type": 3,
+   "api": "./py/yingtan_4k_xin.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "yingtan_4k",
+   "name": "影探4K修复版",
+   "type": 3,
+   "api": "./py/yingtan_4k.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "korean_bj",
+   "name": "Korean BJ",
+   "type": 3,
+   "api": "./py/korean_bj.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
+  },
+  {
+   "key": "aiguayingshi",
+   "name": "爱瓜影视",
+   "type": 3,
+   "api": "./py/aiguayingshi.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
   }
  ]
 }
