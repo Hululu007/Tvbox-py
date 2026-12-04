@@ -1,465 +1,247 @@
 # coding=utf-8
-# 欧美中字 - 花都影视（优化版）
-# 分类：/vodshow/oumeizhongzi-----------.html
-# 分页：/vodshow/oumeizhongzi--------N---.html
-# 详情：/voddetail{ID}.html
-# 播放：/vodplay/{ID}-{线路}-{集数}.html
-# 优化点：
-#   1. 多域名自动探测
-#   2. 正常分页（不再把每页拆成独立分类）
-#   3. playerContent 优先解析 player_aaaa / ArtPlayer / 直链 m3u8|mp4
-#   4. 修复 UA、去广告过滤、详情字段
-import re, html, time, json, urllib.parse, requests
+import re, html, time, base64, requests, urllib.parse
 from base.spider import Spider
 
-_AD_WORDS = [
-    "广告", "棋牌", "赌场", "博彩", "澳门", "葡京", "开元", "注册送",
-    "好色直播", "蜜桃视频", "casino", "betting", "1xbet", "bet365",
-    "sex chat", "sexchat", "live chat", "dating", "meet girls",
-]
-_AD_HOSTS = [
-    "doubleclick", "googlesyndication", "adservice", "popads", "propeller",
-    "exoclick", "trafficjunky", "adsterra", "hm7435t", "hm7435t.vip",
-]
+# 只做这一个分类：欧美中字
+# 分类地址：https://223r4e.hdys.net/vodshow/oumeizhongzi-----------.html
+# 实测：共 1487 条，38 页，每页 40 条
+# 分页：第 2 页 https://223r4e.hdys.net/vodshow/oumeizhongzi--------2---.html
+#      第 38 页 https://223r4e.hdys.net/vodshow/oumeizhongzi--------38---.html
+# 详情链接：/voddetail<数字>.html，如 /voddetail31721.html
+# 封面：https://a.7976.top/upload/vod/<日期>-1/<32位十六进制>.jpg
+# 播放页：/vodplay/<影片ID>-<线路>-<集数>.html，如 /vodplay/31721-1-1.html，只有 1 集
+# 播放地址（2026-12-04 实测）：播放页里有 player_data JSON，url 字段是 base64 编码
+# 的 URL 编码字符串，解码后是 cdn.2767.org 的直链 index.m3u8（HTTP 200，
+# Content-Type: application/vnd.apple.mpegurl）。playerContent 优先解析 player_data，
+# 拿不到才找 iframe / m3u8 / mp4，最后 parse=1 交给播放器嗅探，不返回假地址。
+# 注意：这个站没有 player_aaaa 变量，不要按 player_aaaa 去找。
+# 去广告：列表只取站内 /voddetail 链接，再过滤广告词和外站封面/外站播放地址；
+# 实测广告外站：www.hm7435t.vip:9527（“蜜桃视频”）
+_AD_WORDS = ["广告", "棋牌", "赌场", "博彩", "澳门", "葡京", "开元", "注册送", "好色直播", "蜜桃视频", "casino", "betting", "1xbet", "bet365", "sex chat", "sexchat", "live chat", "dating", "meet girls"]
+_AD_HOSTS = ["doubleclick", "googlesyndication", "adservice", "popads", "propeller", "exoclick", "trafficjunky", "adsterra", "hm7435t.vip", "hm7435t"]
 _BAD_URLS = [".invalid", ".example", ".test", ".localhost"]
-
-# 候选域名（按优先级）
-_DOMAIN_LIST = [
-    "https://223r4e.hdys.net",
-    "https://hua.hdys.net",
-    "https://www.hdys.net",
-    "https://hdys.net",
-]
-
-_CAT_PATH = "/vodshow/oumeizhongzi-----------.html"
-_PAGE_LIMIT = 40
-_FALLBACK_PAGECOUNT = 40   # 站点大概 38~40 页，取稍大一点
-
-UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/129.0.0.0 Safari/537.36"
-)
-MOBILE_UA = (
-    "Mozilla/5.0 (Linux; Android 13; Pixel 7) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/120.0.0.0 Mobile Safari/537.36"
-)
-
+_CAT = "/vodshow/oumeizhongzi-----------.html"
+_PAGECOUNT = 38
+_LIMIT = 40
+_TOTAL = 1487
+domain_list = ["https://223r4e.hdys.net/"]
 
 class Spider(Spider):
-    def getName(self):
-        return "欧美中字"
-
+    def getName(self): return "欧美中字"
     def init(self, extend=""):
+        self.ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36"
         self.session = requests.Session()
         self.cache = {}
-        self.headers = {
-            "User-Agent": UA,
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-        }
-        self.mheaders = {
-            "User-Agent": MOBILE_UA,
-            "Referer": "",
-        }
-        self.host = self._pick_domain()
-        self.headers["Referer"] = self.host + "/"
-        self.mheaders["Referer"] = self.host + "/"
+        self.headers = {"User-Agent": self.ua, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "zh-CN,zh;q=0.9", "Referer": "https://223r4e.hdys.net/"}
+        self.host = self._domain()
+        self.headers["Referer"] = self.host
+        self.mheaders = {"User-Agent": "Mozilla/5.0 (Linux; Android 12; Pixel 3 XL) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/98.0.4758.101 Mobile Safari/537.36"}
+        # 直接分成 38 个分类，一页一个分类：点“第 20 页”就进第 20 页的 40 部
+        self.fallback = [{"type_id": self._cat_url(n), "type_name": "欧美中字 第%d页" % n} for n in range(1, _PAGECOUNT + 1)]
         self._apply_extend(extend)
-        return True
-
-    # ---------- 基础工具 ----------
     def _apply_extend(self, extend):
-        if not extend:
-            return
+        if not extend: return
         s = str(extend).strip()
-        if s.startswith("cookie="):
-            s = s[len("cookie="):]
-        # 支持直接传 host
-        if s.startswith("http"):
-            self.host = s.rstrip("/")
-            self.headers["Referer"] = self.host + "/"
-            self.mheaders["Referer"] = self.host + "/"
-            return
+        if s.startswith("cookie="): s = s[len("cookie="):]
         for part in s.split(";"):
             part = part.strip()
-            if "=" not in part:
-                continue
-            k, v = part.split("=", 1)
-            k, v = k.strip(), v.strip()
-            if not k:
-                continue
-            try:
-                self.session.cookies.set(k, v, domain=".hdys.net")
-            except Exception:
-                pass
-
-    def _get(self, url, use_cache=True):
-        url = self._fix(url)
-        if use_cache and url in self.cache:
-            return self.cache[url]
+            if "=" in part:
+                k, v = part.split("=", 1)
+                k, v = k.strip(), v.strip()
+                if k:
+                    try: self.session.cookies.set(k, v, domain=".hdys.net")
+                    except Exception: pass
+    def _get(self, url):
+        if url in self.cache: return self.cache[url]
         text = ""
-        for _ in range(2):
+        for attempt in range(2):
             try:
-                r = self.session.get(
-                    url, headers=self.headers, timeout=12,
-                    verify=False, allow_redirects=True,
-                )
+                r = self.session.get(url, headers=self.headers, timeout=10, verify=False, allow_redirects=True)
                 r.encoding = "utf-8"
                 text = r.text or ""
-                if r.status_code in (403, 503) or len(text) < 80:
+                if r.status_code in (403, 503) or not text:
                     text = ""
-                    time.sleep(0.8)
+                    time.sleep(1)
                     continue
                 break
             except Exception:
                 text = ""
-                time.sleep(0.8)
-        if text and use_cache:
+                time.sleep(1)
+                continue
+        if text:
             self.cache[url] = text
         return text
-
     def _fix(self, u):
-        if not u:
-            return ""
-        u = str(u).strip()
-        if u.startswith("//"):
-            return "https:" + u
-        if u.startswith("/"):
-            return self.host.rstrip("/") + u
+        if not u: return ""
+        if u.startswith("//"): return "https:" + u
+        if u.startswith("/"): return self.host.rstrip("/") + u
         return u
-
-    def _ok_page(self, url):
-        t = self._get(url, use_cache=False)
-        return len(t) > 300 and any(
-            x in t for x in ("花都影视", "欧美中字", "oumeizhongzi", "voddetail")
-        )
-
-    def _pick_domain(self):
-        for d in _DOMAIN_LIST:
-            if self._ok_page(d + "/"):
-                return d.rstrip("/")
-        return _DOMAIN_LIST[0].rstrip("/")
-
+    def _ok(self, u):
+        t = self._get(u)
+        return len(t) > 200 and any(x in t for x in ["花都影视", "欧美中字", "oumeizhongzi"])
+    def _domain(self):
+        for u in domain_list:
+            if self._ok(u): return u
+        return domain_list[0]
+    def _mid(self, text, a, b):
+        i = text.find(a)
+        if i < 0: return ""
+        j = text.find(b, i + len(a))
+        return "" if j < 0 else text[i + len(a):j].replace("\\", "")
     def _txt(self, s):
-        return re.sub(r"\s+", " ", re.sub(r"<[^>]+", "", html.unescape(s or ""))).strip()
-
+        return re.sub(r'\s+', " ", re.sub(r'<[^>]+>', "", html.unescape(s))).strip()
     def _is_ad(self, s):
-        if not s:
-            return False
+        if not s: return False
         low = s.lower()
         return any(w in low for w in _AD_WORDS) or any(h in low for h in _AD_HOSTS)
-
     def _is_bad_url(self, s):
-        if not s:
-            return True
+        if not s: return True
         low = s.lower()
         return any(w in low for w in _BAD_URLS)
-
     def _pic(self, s):
-        for k in ("data-src", "data-original", "data-lazy-src", "src"):
-            m = re.search(r'<img[^>]+%s=["\']([^"\']+)' % k, s or "")
+        for k in ["data-src", "data-original", "data-lazy-src", "src"]:
+            m = re.search(r'<img[^>]+%s=["\']([^"\']+)' % k, s)
             if m:
                 u = m.group(1).strip()
-                if u and not any(x in u.lower() for x in ("blank", "loading", "default", "placeholder")):
+                if u and "blank" not in u.lower() and "loading" not in u.lower() and "default" not in u.lower():
                     return self._fix(u)
-        m = re.search(r'(https?://[^\s"\'<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^\s"\'<>]*)?)', s or "")
+        m = re.search(r'(https?://[^\s"\'<>]+\.(?:jpg|jpeg|png|webp))', s)
         return self._fix(m.group(1)) if m else ""
-
-    # ---------- 列表解析 ----------
     def _videos(self, text):
+        # 封面一个链接、标题另一个链接很常见：先找所有详情链接，
+        # 再在链接前后找标题和封面
         out, seen = [], set()
-        for m in re.finditer(r'href=["\']([^"\']*?/voddetail(\d+)\.html)["\']', text or ""):
+        for m in re.finditer(r'href=["\']([^"\']*?/voddetail(\d+)\.html)["\']', text):
             raw_href, vid = m.group(1), m.group(2)
             href = self._fix(raw_href)
-            if href in seen:
-                continue
-            window = text[max(0, m.start() - 1800): m.start() + 1800]
+            if href in seen: continue
+            window = text[max(0, m.start() - 1500):m.start() + 1500]
             names, pic = [], ""
-            for am in re.finditer(
-                r'(<a[^>]*href=["\']' + re.escape(raw_href) + r'["\'][^>]*>)([\s\S]*?)</a>',
-                text,
-            ):
+            for am in re.finditer(r'(<a[^>]*href=["\']' + re.escape(raw_href) + r'["\'][^>]*>)([\s\S]*?)</a>', text):
                 tag, inner = am.group(1), am.group(2)
                 tm = re.search(r'title=["\']([^"\']+)["\']', tag)
-                if tm:
-                    names.append(tm.group(1).strip())
+                if tm: names.append(tm.group(1).strip())
                 alt = re.search(r'alt=["\']([^"\']+)["\']', inner)
-                if alt:
-                    names.append(alt.group(1).strip())
+                if alt: names.append(alt.group(1).strip())
                 t = self._txt(inner)
-                if t and len(t) > 1:
-                    names.append(t)
-                if not pic:
-                    pic = self._pic(tag + inner)
-            if not pic:
-                pic = self._pic(window)
+                if t: names.append(t)
+                if not pic: pic = self._pic(tag + inner)
+            if not pic: pic = self._pic(window)
             name = max(names, key=len) if names else ""
-            name = re.sub(r"\s+", " ", name).strip()
-            if not name or len(name) < 2:
-                continue
-            if self._is_ad(href + " " + name):
-                continue
-            if not pic:
-                continue
-            if self._is_ad(pic) or self._is_bad_url(pic):
-                continue
-            # 只接受站内或已知图床
-            if not any(x in pic for x in ("7976.top", "hdys.net", "hdys", "upload/vod")):
-                continue
+            name = re.sub(r'\s+', " ", name).strip()
+            if not name or len(name) < 2: continue
+            if self._is_ad(href + name): continue
+            if not pic: continue
+            if self._is_ad(pic) or self._is_bad_url(pic): continue
+            if "7976.top" not in pic and "hdys.net" not in pic: continue
             seen.add(href)
-            txt_window = re.sub(r"<img[^>]+", "", text[m.start(): m.start() + 1600])
-            dm = re.search(r"(\d{1,2}:\d{2}:\d{2})", txt_window)
+            txt_window = re.sub(r'<img[^>]+>', '', text[m.start():m.start() + 1500])
+            dm = re.search(r'(\d{1,2}:\d{2}:\d{2})', txt_window)
             remark = dm.group(1) if dm else ""
-            out.append({
-                "vod_id": href,
-                "vod_name": name,
-                "vod_pic": pic,
-                "vod_remarks": remark,
-            })
+            out.append({"vod_id": href, "vod_name": name, "vod_pic": pic, "vod_remarks": remark})
         return out
-
     def _cat_url(self, pg):
-        pg = int(pg or 1)
-        if pg <= 1:
-            return self.host.rstrip("/") + _CAT_PATH
+        if pg <= 1: return self._fix(_CAT)
         return self.host.rstrip("/") + "/vodshow/oumeizhongzi--------%d---.html" % pg
-
-    def _detect_pagecount(self, text):
-        # 从分页栏猜总页数
-        nums = re.findall(r"oumeizhongzi--------(\d+)---", text or "")
-        if nums:
-            try:
-                return max(int(x) for x in nums)
-            except Exception:
-                pass
-        m = re.search(r"共\s*(\d+)\s*页", text or "")
-        if m:
-            return int(m.group(1))
-        return _FALLBACK_PAGECOUNT
-
-    # ---------- 接口 ----------
-    def homeContent(self, filter=False):
-        return {
-            "class": [{"type_id": "oumeizhongzi", "type_name": "欧美中字"}],
-            "list": [],
-            "filters": {},
-        }
-
+    def _cat_text(self, pg):
+        return self._get(self._cat_url(pg))
+    def homeContent(self, filter):
+        return {"class": self.fallback, "list": self._videos(self._cat_text(1)), "filters": {}}
     def homeVideoContent(self):
-        text = self._get(self._cat_url(1))
-        return {"list": self._videos(text)[:_PAGE_LIMIT]}
-
-    def categoryContent(self, tid, pg=1, filter=False, extend=None):
-        try:
-            page = int(pg or 1)
-        except Exception:
-            page = 1
-        if page < 1:
-            page = 1
-        text = self._get(self._cat_url(page))
-        lst = self._videos(text)
-        pagecount = self._detect_pagecount(text)
-        return {
-            "page": page,
-            "pagecount": pagecount,
-            "limit": _PAGE_LIMIT,
-            "total": pagecount * _PAGE_LIMIT,
-            "list": lst,
-        }
-
+        return {"list": self._videos(self._cat_text(1))}
+    def categoryContent(self, cid, pg, filter, ext):
+        # 分类就是页码：cid 是 /vodshow/oumeizhongzi-----------.html 就是第 1 页，
+        # /vodshow/oumeizhongzi--------20---.html 就是第 20 页；pg 参数也认，cid 优先
+        pg = int(pg or 1)
+        m = re.search(r'oumeizhongzi--------(\d+)---', str(cid or ""))
+        if m: pg = int(m.group(1))
+        text = self._cat_text(pg)
+        return {"page": pg, "pagecount": _PAGECOUNT, "limit": _LIMIT, "total": _TOTAL, "list": self._videos(text)}
     def detailContent(self, ids):
-        did = self._fix(ids[0] if isinstance(ids, (list, tuple)) else ids)
+        did = self._fix(ids[0])
         text = html.unescape(self._get(did))
-        if not text:
-            return {"list": []}
-
         name = ""
-        hm = re.search(r"<h1[^>]*>([\s\S]*?)</h1>", text)
-        if hm:
-            name = self._txt(hm.group(1))
+        hm = re.search(r'<h1[^>]*>([\s\S]*?)</h1>', text)
+        if hm: name = self._txt(hm.group(1))
         if not name:
-            m = re.search(r"<title>([\s\S]*?)</title>", text)
-            if m:
-                name = self._txt(m.group(1))
-                for junk in ("详情介绍", "-欧美中字", "-欧美", "-花都影视", "-花都资源"):
-                    name = name.replace(junk, "")
-                name = name.strip(" -")
-
+            m = re.search(r'<title>([\s\S]*?)</title>', text)
+            name = self._txt(m.group(1)).replace("详情介绍", "").replace("-欧美中字-欧美-花都影视-花都资源", "").strip() if m else ""
         pic = self._pic(text)
-        if self._is_ad(pic):
-            pic = ""
-
+        if self._is_ad(pic): pic = ""
+        # 演员：页面“演员：”后的一串人名；时长：05:03:40 这种；年份：原标题 MarcDorcel.2025. 里的 2025
         actor = ""
-        am = re.search(r"演员[：:]\s*([^<\n]{2,200})", self._txt(text))
-        if am:
-            actor = re.split(r"时长|分类|日期|类别|播放|简介", am.group(1))[0].strip()
-
+        am = re.search(r'演员[：:]\s*([^<\n]{2,200})', self._txt(text))
+        if am: actor = re.split(r'时长|分类|日期|类别|播放|简介', am.group(1))[0].strip()
         dur = ""
-        dm = re.search(r"(\d{1,2}:\d{2}:\d{2})", text)
-        if dm:
-            dur = dm.group(1)
-
+        dm = re.search(r'(\d{1,2}:\d{2}:\d{2})', text)
+        if dm: dur = dm.group(1)
         year = ""
-        ym = re.search(r"(20\d{2})", text)
-        if ym:
-            year = ym.group(1)
-
-        tags = " ".join(dict.fromkeys(
-            html.unescape(x).strip()
-            for x in re.findall(r'/vodsearch/[^"\']+["\'][^>]*>([^<]+)</a>', text)
-            if x and not self._is_ad(x)
-        ))
-
+        ym = re.search(r'(20\d\d)', text)
+        if ym: year = ym.group(1)
+        tags = " ".join(dict.fromkeys([html.unescape(x).strip() for x in re.findall(r'/vodsearch/[^"\']+["\'][^>]*>([^<]+)</a>', text)]))
         content = ""
-        cm = re.search(
-            r'<meta[^>]+(?:name|property)=["\'](?:description|og:description)["\'][^>]+content=["\']([^"\']+)["\']',
-            text,
-        )
-        if cm:
-            content = html.unescape(cm.group(1)).strip()
-
-        # 播放线路
+        cm = re.search(r'<meta[^>]+(?:name|property)=["\'](?:description|og:description)["\'][^>]+content=["\']([^"\']+)["\']', text)
+        if cm: content = html.unescape(cm.group(1)).strip()
+        # 播放地址：/vodplay/<ID>-<线路>-<集数>.html，按线路分组，实测只有 1 条线路、1 集
         plays = {}
-        for raw, vid, line, ep in re.findall(
-            r'href=["\']([^"\']*?/vodplay/(\d+)-(\d+)-(\d+)\.html)["\']', text
-        ):
+        for raw, vid, line, ep in re.findall(r'href=["\']([^"\']*?/vodplay/(\d+)-(\d+)-(\d+)\.html)["\']', text):
             plays.setdefault(line, []).append((ep, self._fix(raw)))
         if not plays:
-            m = re.search(r"/voddetail(\d+)\.html", did)
-            if m:
-                plays = {"1": [("1", self._fix("/vodplay/%s-1-1.html" % m.group(1)))]}
-
+            vid = re.search(r'/voddetail(\d+)\.html', did)
+            if vid: plays = {"1": [("1", self._fix("/vodplay/%s-1-1.html" % vid.group(1)))]}
         play_from, play_url = [], []
-        for line in sorted(plays, key=lambda x: int(x) if str(x).isdigit() else 0):
-            eps = sorted(plays[line], key=lambda x: int(x[0]) if str(x[0]).isdigit() else 0)
+        for line in sorted(plays, key=lambda x: int(x)):
+            eps = sorted(plays[line], key=lambda x: int(x[0]))
             play_from.append("线路%s" % line)
             play_url.append("#".join(["第%s集$%s" % (ep, u) for ep, u in eps]))
-
-        return {
-            "list": [{
-                "vod_id": did,
-                "vod_name": name or "未知",
-                "vod_pic": pic,
-                "vod_director": "",
-                "vod_actor": actor,
-                "vod_remarks": dur,
-                "vod_year": year,
-                "vod_area": "欧美",
-                "vod_tag": tags,
-                "vod_content": content or name,
-                "vod_play_from": "$$$".join(play_from) or "线路1",
-                "vod_play_url": "$$$".join(play_url) or "",
-            }]
-        }
-
-    def searchContent(self, key, quick, pg="1"):
-        return self.searchContentPage(key, quick, pg)
-
-    def searchContentPage(self, key, quick, pg="1"):
-        try:
-            page = int(pg or 1)
-        except Exception:
-            page = 1
-        key = str(key or "").strip()
-        if not key:
-            return {"list": [], "page": page, "pagecount": 1, "limit": _PAGE_LIMIT, "total": 0}
+        return {"list": [{"vod_id": did, "vod_name": name, "vod_pic": pic, "vod_director": "", "vod_actor": actor, "vod_remarks": dur, "vod_year": year, "vod_area": "", "vod_tag": tags, "vod_content": content or name, "vod_play_from": "$$$".join(play_from), "vod_play_url": "$$$".join(play_url)}]}
+    def searchContentPage(self, key, quick, pg):
+        pg = int(pg or 1)
+        # 实测：/vodsearch/-------------.html?wd=<URL编码>，如 wd=%E5%95%84%E6%9C%A8%E9%B8%9F
         url = self.host.rstrip("/") + "/vodsearch/-------------.html?wd=" + urllib.parse.quote(key)
-        if page > 1:
-            url = self.host.rstrip("/") + "/vodsearch/%s----------%d---.html" % (
-                urllib.parse.quote(key), page
-            )
         text = self._get(url)
         out = self._videos(text)
         total = 0
-        tm = re.search(r"查找到[^0-9]*(\d+)\s*个结果", text or "")
-        if tm:
-            total = int(tm.group(1))
+        tm = re.search(r'查找到[^0-9]*(\d+)\s*个结果', text)
+        if tm: total = int(tm.group(1))
         pagecount = 1
-        pm = re.search(r"当前第\s*\d+\s*/\s*(\d+)\s*页", text or "")
-        if pm:
-            pagecount = int(pm.group(1))
-        return {
-            "list": out,
-            "page": page,
-            "pagecount": pagecount,
-            "limit": _PAGE_LIMIT,
-            "total": total,
-        }
-
-    # ---------- 播放（核心优化） ----------
-    def _extract_play_url(self, text):
-        """从播放页尽量抠出真正的 m3u8/mp4，返回 (url, parse)"""
-        if not text:
-            return "", 1
-
-        # 1) MacCMS 经典 player_aaaa = {...}
-        m = re.search(r"player_aaaa\s*=\s*(\{[\s\S]*?\})\s*;", text)
-        if m:
-            try:
-                j = json.loads(m.group(1))
-                u = (j.get("url") or j.get("url_next") or "").strip()
-                if u and not self._is_ad(u) and not self._is_bad_url(u):
-                    u = self._fix(html.unescape(u))
-                    if u.startswith("http"):
-                        if any(ext in u.lower() for ext in (".m3u8", ".mp4", ".flv", ".mkv")):
-                            return u, 0
-                        # 可能是嵌套播放页
-                        return u, 1
-            except Exception:
-                pass
-
-        # 2) 各种常见直链正则（按优先级）
-        patterns = [
-            r'(https?://[^\s"\'<>]+\.m3u8[^\s"\'<>]*)',
-            r'(https?://[^\s"\'<>]+\.mp4[^\s"\'<>]*)',
-            r'["\'](https?://[^"\']+\.m3u8[^"\']*)["\']',
-            r'["\'](https?://[^"\']+\.mp4[^"\']*)["\']',
-            r'file\s*[:=]\s*["\']([^"\']+\.(?:m3u8|mp4)[^"\']*)["\']',
-            r'(?:url|video_url|play_url|src)\s*[:=]\s*["\']([^"\']+\.(?:m3u8|mp4)[^"\']*)["\']',
-            r'<source[^>]+src=["\']([^"\']+)["\']',
-            r'<video[^>]+src=["\']([^"\']+)["\']',
-        ]
-        for pat in patterns:
-            for mm in re.finditer(pat, text, re.I):
-                u = self._fix(html.unescape(mm.group(1)).strip())
-                if not u.startswith("http"):
-                    continue
-                if self._is_ad(u) or self._is_bad_url(u):
-                    continue
-                low = u.lower()
-                if any(ext in low for ext in (".m3u8", ".mp4", ".flv", ".mkv")):
-                    return u, 0
-
-        # 3) iframe（跳过广告域名）
-        for mm in re.finditer(r'<iframe[^>]+src=["\']([^"\']+)["\']', text, re.I):
-            u = self._fix(html.unescape(mm.group(1)).strip())
-            if not u.startswith("http"):
-                continue
-            if self._is_ad(u) or self._is_bad_url(u):
-                continue
-            # 明显是播放器页就交给嗅探
-            return u, 1
-
-        return "", 1
-
-    def playerContent(self, flag, id, vipFlags=None):
-        raw = str(id or "").strip().split("$")[-1]
-        did = self._fix(raw)
-        headers = dict(self.mheaders)
-        headers["Referer"] = self.host + "/"
-
-        # 已经是直链
-        low = did.lower()
-        if did.startswith("http") and any(ext in low for ext in (".m3u8", ".mp4", ".flv", ".mkv")):
-            if not self._is_ad(did) and not self._is_bad_url(did):
-                return {"parse": 0, "playUrl": "", "url": did, "header": headers}
-
+        pm = re.search(r'当前第\s*\d+\s*/\s*(\d+)\s*页', text)
+        if pm: pagecount = int(pm.group(1))
+        return {"list": out, "page": pg, "pagecount": pagecount, "limit": _LIMIT, "total": total}
+    def searchContent(self, key, quick, pg="1"):
+        return self.searchContentPage(key, quick, pg)
+    def _decode_player_data_url(self, enc):
+        # player_data.url 是 base64 编码的 URL 编码字符串：base64 解码后再 URL 解码
+        try:
+            s = enc.strip()
+            # 补齐 base64 填充
+            s += "=" * (-len(s) % 4)
+            step1 = base64.b64decode(s).decode("utf-8", errors="ignore")
+            real = urllib.parse.unquote(step1).strip()
+            return real
+        except Exception:
+            return ""
+    def playerContent(self, flag, id, vipFlags):
+        # id 是播放页 /vodplay/<ID>-<线路>-<集数>.html。
+        # 优先解析 player_data.url（base64 + URL 编码的直链 m3u8），拿不到再找
+        # iframe / m3u8 / mp4，最后 parse=1 交给播放器在播放页里嗅探；广告外站一律跳过
+        did = self._fix(str(id).strip().split("$")[-1])
         text = self._get(did)
-        url, parse = self._extract_play_url(text)
-        if url:
-            return {"parse": parse, "playUrl": "", "url": url, "header": headers}
-
-        # 最后兜底：把播放页地址交给播放器嗅探
-        return {"parse": 1, "playUrl": "", "url": did, "header": headers}
+        if not text:
+            return {"parse": 1, "playUrl": "", "url": did, "header": getattr(self, "mheaders", {})}
+        # 1) player_data.url：{"flag":"play","encrypt":2,...,"url":"<base64>"}
+        pm = re.search(r'player_data\s*=\s*\{[^}]*?"url"\s*:\s*"([^"]+)"', text, re.S)
+        if pm:
+            u = self._decode_player_data_url(pm.group(1))
+            if u.startswith("http") and not self._is_ad(u) and not self._is_bad_url(u):
+                return {"parse": 0, "playUrl": "", "url": u, "header": getattr(self, "mheaders", {})}
+        # 2) 直链 / iframe / video 标签
+        for pat in [r'(https?://[^\s"\'<>]+\.m3u8[^\s"\'<>]*)', r'<iframe[^>]+src=["\']([^"\']+)["\']', r'<video[^>]+src=["\']([^"\']+)["\']', r'file\s*:\s*["\']([^"\']+\.(?:m3u8|mp4)[^"\']*)["\']', r'source\s+src=["\']([^"\']+)["\']', r'(?:video_url|play_url|url)\s*[:=]\s*["\']([^"\']+\.(?:m3u8|mp4)[^"\']*)["\']']:
+            for m in re.finditer(pat, text):
+                u = self._fix(html.unescape(m.group(1)).strip())
+                if self._is_ad(u) or self._is_bad_url(u): continue
+                if u.startswith("http"):
+                    if u.endswith(".m3u8") or u.endswith(".mp4"):
+                        return {"parse": 0, "playUrl": "", "url": u, "header": getattr(self, "mheaders", {})}
+                    return {"parse": 1, "playUrl": "", "url": u, "header": getattr(self, "mheaders", {})}
+        return {"parse": 1, "playUrl": "", "url": did, "header": getattr(self, "mheaders", {})}
