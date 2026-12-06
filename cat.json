@@ -1639,15 +1639,6 @@
       "filterable": 1
     },
     {
-      "key": "huangdouduanju",
-      "name": "黄豆短剧",
-      "type": 3,
-      "api": "./py/huangdouduanju.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
-    {
       "key": "28_duanju",
       "name": "28短剧",
       "type": 3,
