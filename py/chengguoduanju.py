@@ -138,6 +138,7 @@ class Spider(BaseSpider):
         self.session.headers.update({"User-Agent": UA, "Referer": HOST + "/"})
         self.classes = [
             {"type_id": "browse", "type_name": "全部"},
+            {"type_id": "episodes_rank", "type_name": "集数排名"},
             {"type_id": "zhenren", "type_name": "真人短剧"},
             {"type_id": "yuanchuang", "type_name": "原创"},
             {"type_id": "mogai", "type_name": "魔改"},
@@ -304,8 +305,75 @@ class Spider(BaseSpider):
                     videos.append(self._vod(d))
         return {"list": videos}
 
+    @staticmethod
+    def _episode_count(d):
+        best = 0
+        for key in ("total_episodes", "total_episode_count",
+                    "published_episode_count", "latest_episode_number"):
+            try:
+                best = max(best, int(d.get(key) or 0))
+            except Exception:
+                pass
+        return best
+
+    _rank_cache = None
+    _rank_cache_at = 0
+
+    def _ranked_items(self):
+        import time
+        now = time.time()
+        if Spider._rank_cache is not None and now - Spider._rank_cache_at < 1800:
+            return Spider._rank_cache
+        sec = self._section(self._payload(HOST + "/browse"), "items")
+        pag = sec.get("pagination") or {}
+        total_pages = int(pag.get("total_pages") or 1)
+        all_items = list(sec.get("items") or [])
+
+        def fetch_page(pg):
+            try:
+                sp = Spider()
+                sp.init()
+                s = sp._section(sp._payload(HOST + f"/browse/page-{pg}"), "items")
+                return s.get("items") or []
+            except Exception:
+                return []
+
+        if total_pages > 1:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=16) as ex:
+                for items in ex.map(fetch_page, range(2, total_pages + 1)):
+                    all_items.extend(items)
+        seen = set()
+        uniq = []
+        for d in all_items:
+            if not isinstance(d, dict):
+                continue
+            slug = d.get("slug")
+            if not slug or slug in seen:
+                continue
+            seen.add(slug)
+            uniq.append(d)
+        uniq.sort(key=lambda d: (-self._episode_count(d), d.get("title") or ""))
+        Spider._rank_cache = uniq
+        Spider._rank_cache_at = now
+        return uniq
+
     def categoryContent(self, tid, pg, filter, extend):
         pg = int(pg)
+        if tid == "episodes_rank":
+            items = self._ranked_items()
+            limit = 30
+            total = len(items)
+            pagecount = max(1, (total + limit - 1) // limit)
+            start = (pg - 1) * limit
+            videos = []
+            for i, d in enumerate(items[start:start + limit]):
+                v = self._vod(d)
+                rank = start + i + 1
+                count = self._episode_count(d)
+                v["vod_remarks"] = f"第{rank}名 · 全{count}集" if count else f"第{rank}名"
+                videos.append(v)
+            return {"list": videos, "page": pg, "pagecount": pagecount, "limit": limit, "total": total}
         url = HOST + "/" + tid if pg <= 1 else HOST + f"/{tid}/page-{pg}"
         sections = self._payload(url)
         sec = self._section(sections, "items")
