@@ -238,6 +238,7 @@ class Spider(BaseSpider):
     def homeContent(self, filter):
         # 榜单 3 个 + 标签 12 个：与首页实测一致（热门标签栏就是这 12 个 tag）
         classes = [
+            {"type_id": "episodes_rank", "type_name": "集数排名"},
             {"type_id": "api:popular", "type_name": "热门推荐"},
             {"type_id": "api:latest", "type_name": "最新上架"},
             {"type_id": "api:top-rated", "type_name": "高分佳作"},
@@ -342,6 +343,59 @@ class Spider(BaseSpider):
         html = self._fetch(self.site_url + self.entry_path)
         return {"list": self._parse_cards(html)[:24]}
 
+    _rank_cache = None
+    _rank_cache_at = 0.0
+
+    def _ranked_items(self):
+        now = time.time()
+        if Spider._rank_cache is not None and now - Spider._rank_cache_at < 1800:
+            return Spider._rank_cache
+        # 站内无全量列表接口：用搜索接口 q=的 拉绝大部分剧（约2700部），
+        # 再并入三个榜单补标题不带「的」的热门剧
+        first = self._fetch_json(self._abs("/api/search?q=%s&page=1" %
+                                            urllib.parse.quote("的")))
+        total = int(first.get("total") or 0)
+        total_pages = max(1, (total + 19) // 20)
+        all_series = list(first.get("results") or [])
+
+        def fetch_search(pg):
+            sp = Spider()
+            if sp.session and self.session:
+                sp.session.proxies = self.session.proxies
+            d = sp._fetch_json(sp._abs("/api/search?q=%s&page=%d" %
+                                       (urllib.parse.quote("的"), pg)))
+            return d.get("results") or []
+
+        from concurrent.futures import ThreadPoolExecutor
+        if total_pages > 1:
+            with ThreadPoolExecutor(max_workers=8) as ex:
+                for items in ex.map(fetch_search, range(2, total_pages + 1)):
+                    all_series.extend(items)
+        for path in self._API_LISTS.values():
+            data = self._fetch_json(self._abs(path))
+            for it in (data or {}).get("data") or []:
+                s = it.get("series") if isinstance(it, dict) else None
+                if isinstance(s, dict):
+                    all_series.append(s)
+        seen = set()
+        uniq = []
+        for s in all_series:
+            if not isinstance(s, dict):
+                continue
+            slug = str(s.get("slug") or "")
+            if not slug or slug in seen:
+                continue
+            seen.add(slug)
+            uniq.append(s)
+        # 完结排前面，组内按集数从多到少
+        uniq.sort(key=lambda s: (
+            0 if str(s.get("seriesStatus") or "") == "completed" else 1,
+            -int(s.get("totalEpisodes") or s.get("episode_count") or 0),
+            s.get("title") or ""))
+        Spider._rank_cache = uniq
+        Spider._rank_cache_at = now
+        return uniq
+
     def categoryContent(self, tid, pg, filter, extend):
         try:
             pg = int(pg)
@@ -350,6 +404,25 @@ class Spider(BaseSpider):
         if pg < 1:
             pg = 1
         tid = str(tid or "")
+
+        if tid == "episodes_rank":
+            series = self._ranked_items()
+            limit = 24
+            total = len(series)
+            pagecount = max(1, (total + limit - 1) // limit)
+            start = (pg - 1) * limit
+            items = []
+            for i, s in enumerate(series[start:start + limit]):
+                v = self._series_to_vod(s)
+                if not v:
+                    continue
+                cnt = int(s.get("totalEpisodes") or s.get("episode_count") or 0)
+                done = str(s.get("seriesStatus") or "") == "completed"
+                label = "已完结 · 全%d集" % cnt if done else "更新至%d集" % cnt
+                v["vod_remarks"] = "第%d名 · %s" % (start + i + 1, label)
+                items.append(v)
+            return {"list": items, "page": pg, "pagecount": pagecount,
+                    "limit": limit, "total": total}
 
         # 榜单走站内 API（实测：接口不认 page/offset，只回固定榜单，故 pg>1 返回空页）
         if tid in self._API_LISTS:

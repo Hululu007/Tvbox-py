@@ -983,6 +983,7 @@ class Spider(BaseSpider):
     def _classes(self):
         ext = self._ext
         cats = [
+            {"type_id": "episodes_rank", "type_name": "📊 集数排名"},
             {"type_id": "home", "type_name": "🏠 首页精选"},
             {"type_id": "reco", "type_name": "🎬 热门推荐"},
         ]
@@ -1036,6 +1037,54 @@ class Spider(BaseSpider):
         except Exception:
             return {"list": []}
 
+    _rank_cache = None
+    _rank_cache_at = 0.0
+
+    @staticmethod
+    def _rank_key(v):
+        remarks = v.get("vod_remarks") or ""
+        m = re.search(r"(\d+)\s*集", remarks)
+        count = int(m.group(1)) if m else 0
+        completed = 0 if remarks.startswith("全") else 1
+        return (completed, -count, v.get("vod_name") or "")
+
+    def _ranked_items(self):
+        now = time.time()
+        if Spider._rank_cache is not None and now - Spider._rank_cache_at < 1800:
+            return Spider._rank_cache
+        paths = []
+        for slug, _name in CHANNELS:
+            text = self._fetch('/%s/' % slug, ttl=CACHE_TTL)
+            pc = max(1, self._pagecount(text, '/' + slug))
+            paths.extend((slug, pg) for pg in range(1, pc + 1))
+
+        def fetch_page(arg):
+            slug, pg = arg
+            try:
+                path = '/%s/' % slug if pg <= 1 else '/%s/%d/' % (slug, pg)
+                text = self._fetch(path, ttl=CACHE_TTL)
+                return self._panel_cards(text, "latest", 0) or self._cards(text, 0)
+            except Exception:
+                return []
+
+        all_items = []
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            for items in ex.map(fetch_page, paths):
+                all_items.extend(items)
+        seen = set()
+        uniq = []
+        for v in all_items:
+            if v["vod_id"] in seen:
+                continue
+            seen.add(v["vod_id"])
+            uniq.append(v)
+        # 完结（全N集）排前面，组内按集数从多到少
+        uniq.sort(key=self._rank_key)
+        Spider._rank_cache = uniq
+        Spider._rank_cache_at = now
+        return uniq
+
     # ------------------------------------------------------------ 分类列表
     def categoryContent(self, tid, pg, filter, extend):
         out = {"list": [], "page": 1, "pagecount": 1, "limit": PAGE_SIZE, "total": 0}
@@ -1046,6 +1095,23 @@ class Spider(BaseSpider):
             except Exception:
                 pg = 1
             tid = _s(tid)
+
+            # 集数排名（完结排前面，组内集数从多到少）
+            if tid == "episodes_rank":
+                items = self._ranked_items()
+                limit = PAGE_SIZE
+                total = len(items)
+                pc = max(1, (total + limit - 1) // limit)
+                start = (pg - 1) * limit
+                vod_list = []
+                for i, v in enumerate(items[start:start + limit]):
+                    v = dict(v)
+                    v.pop("_tags", None)
+                    v["vod_remarks"] = "第%d名 · %s" % (start + i + 1, v.get("vod_remarks") or "")
+                    vod_list.append(v)
+                out.update({"list": vod_list, "page": pg, "pagecount": pc,
+                            "total": total, "limit": limit})
+                return out
 
             # 首页精选
             if tid == "home":
