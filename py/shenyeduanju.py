@@ -267,6 +267,7 @@ class Spider(BaseSpider):
 
     def homeContent(self, filter):
         classes = [
+            {"type_id": "episodes_rank", "type_name": "集数排名"},
             {"type_id": "AIchengrenduanju", "type_name": "AI成人短剧"},
             {"type_id": "AIchengrenmanju", "type_name": "AI成人漫剧"},
             {"type_id": "AImogai", "type_name": "AI魔改"},
@@ -283,7 +284,8 @@ class Spider(BaseSpider):
         }
         filters = {}
         for c in classes:
-            filters[c["type_id"]] = [sort_filter]
+            if c["type_id"] != "episodes_rank":
+                filters[c["type_id"]] = [sort_filter]
         return {"class": classes, "filters": filters}
 
     def homeVideoContent(self):
@@ -295,11 +297,107 @@ class Spider(BaseSpider):
             items = []
         return {"list": items[:40]}
 
+    # ------------------------------------------------------------- 集数排名
+
+    _RANK_TIDS = ("AIchengrenduanju", "AIchengrenmanju", "AImogai", "AIhuanlian")
+    _rank_cache = None
+    _rank_cache_at = 0.0
+
+    @staticmethod
+    def _episode_count(item):
+        m = re.search(r"(\d+)\s*集", item.get("vod_remarks") or "")
+        return int(m.group(1)) if m else 0
+
+    def _fetch_cards_rank(self, path):
+        """抓列表页并解析卡片；失败返回 []。供排名批量抓取用（requests 自动解压 br/gzip）。"""
+        url = self.site_url + path
+        try:
+            import requests
+        except Exception:
+            requests = None
+        for _ in range(2):
+            try:
+                if requests is not None:
+                    r = requests.get(url, headers=self.headers, timeout=20, verify=False)
+                    if r.status_code != 200:
+                        continue
+                    return self._parse_cards(r.text)
+                return self._parse_cards(self._get(path).get("html", ""))
+            except Exception:
+                continue
+        return []
+
+    def _ranked_items(self):
+        now = time.time()
+        if Spider._rank_cache is not None and now - Spider._rank_cache_at < 1800:
+            return Spider._rank_cache
+
+        from concurrent.futures import ThreadPoolExecutor
+
+        def cat_path(tid, pg):
+            return "/aidj/%s/" % tid if pg <= 1 else "/aidj/%s/page/%d/" % (tid, pg)
+
+        def last_page(tid):
+            # 二分找最后一个有卡片的页码
+            lo, hi = 1, 2
+            while hi <= 256 and self._fetch_cards_rank(cat_path(tid, hi)):
+                lo, hi = hi, hi * 2
+            while lo + 1 < hi:
+                mid = (lo + hi) // 2
+                if self._fetch_cards_rank(cat_path(tid, mid)):
+                    lo = mid
+                else:
+                    hi = mid
+            return lo
+
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            lasts = list(ex.map(last_page, self._RANK_TIDS))
+
+        paths = []
+        for tid, last in zip(self._RANK_TIDS, lasts):
+            paths.extend(cat_path(tid, pg) for pg in range(1, last + 1))
+
+        all_items = []
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            for items in ex.map(self._fetch_cards_rank, paths):
+                all_items.extend(items)
+
+        seen = set()
+        uniq = []
+        for v in all_items:
+            if v["vod_id"] in seen:
+                continue
+            seen.add(v["vod_id"])
+            uniq.append(v)
+        uniq.sort(key=lambda v: (-self._episode_count(v), v.get("vod_name") or ""))
+        Spider._rank_cache = uniq
+        Spider._rank_cache_at = now
+        return uniq
+
     def categoryContent(self, tid, pg, filter, extend):
         try:
             page = int(pg) if str(pg).strip().isdigit() else 1
         except Exception:
             page = 1
+
+        if tid == "episodes_rank":
+            items = self._ranked_items()
+            limit = 24
+            total = len(items)
+            page_count = max(1, (total + limit - 1) // limit)
+            start = (page - 1) * limit
+            vod_list = []
+            for i, v in enumerate(items[start:start + limit]):
+                v = dict(v)
+                v["vod_remarks"] = "第%d名 · %s" % (start + i + 1, v.get("vod_remarks") or SITE_NAME)
+                vod_list.append(v)
+            return {
+                "page": page,
+                "pagecount": page_count,
+                "limit": limit,
+                "total": total,
+                "list": vod_list,
+            }
 
         by = ""
         if isinstance(extend, dict):
