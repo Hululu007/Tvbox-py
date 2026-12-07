@@ -55,6 +55,7 @@ class Spider(_BaseSpider):
         self._ctx.verify_mode = ssl.CERT_NONE
         # 16 主分类 + 1 专区分类 (topic facet 查询串, 网站真实体系)
         self.categories = [
+            {"type_name": "集数排名", "type_id": "episodes_rank"},
             {"type_name": "漫剧", "type_id": "comic"},
             {"type_name": "AI剧", "type_id": "ai"},
             {"type_name": "真人短剧", "type_id": "human"},
@@ -120,7 +121,7 @@ class Spider(_BaseSpider):
         self.filters = {}
         for cat in self.categories:
             tid = cat["type_id"]
-            if tid in ("comic", "ai", "human"):
+            if tid in ("comic", "ai", "human", "episodes_rank"):
                 continue  # 专区榜单无 facets, 不提供筛选器 (避免无效筛选UI)
             self.filters[tid] = [
                 {"key": "gender", "name": "频道", "value": [
@@ -416,11 +417,64 @@ class Spider(_BaseSpider):
         except Exception:
             return {"list": []}
 
+    _rank_cache = None
+    _rank_cache_at = 0.0
+
+    def _ranked_items(self):
+        now = time.time()
+        if Spider._rank_cache is not None and now - Spider._rank_cache_at < 1800:
+            return Spider._rank_cache
+
+        def fetch_page(pg):
+            url = self.host + "/category" if pg <= 1 else "%s/category?page=%d" % (self.host, pg)
+            data = self._fetch_json(url) or {}
+            cp = (data.get("loaderData") or {}).get("category_page") or {}
+            return cp.get("recommendList") or [], cp.get("pagination") or {}
+
+        first, pag = fetch_page(1)
+        total_pages = int(pag.get("totalPages") or 1)
+        all_items = list(first)
+        if total_pages > 1:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=8) as ex:
+                for items, _ in ex.map(fetch_page, range(2, total_pages + 1)):
+                    all_items.extend(items)
+        seen = set()
+        uniq = []
+        for it in all_items:
+            if not isinstance(it, dict):
+                continue
+            vid = str(it.get("series_id") or "")
+            if not vid or vid in seen:
+                continue
+            seen.add(vid)
+            uniq.append(it)
+        uniq.sort(key=lambda it: (-int(it.get("episode_cnt") or 0),
+                                  it.get("series_name") or ""))
+        Spider._rank_cache = uniq
+        Spider._rank_cache_at = now
+        return uniq
+
     def categoryContent(self, tid, pg=1, filter=1, extend=None):
         try:
             page = int(pg) if pg else 1
         except (TypeError, ValueError):
             page = 1
+        if str(tid) == "episodes_rank":
+            items = self._ranked_items()
+            limit = 24
+            total = len(items)
+            pagecount = max(1, (total + limit - 1) // limit)
+            start = (page - 1) * limit
+            vod_list = []
+            for i, it in enumerate(items[start:start + limit]):
+                v = self._parse_video(it)
+                cnt = int(it.get("episode_cnt") or 0)
+                v["vod_remarks"] = "第%d名 · 全%d集" % (start + i + 1, cnt) if cnt \
+                    else "第%d名" % (start + i + 1)
+                vod_list.append(v)
+            return {"list": vod_list, "page": page, "pagecount": pagecount,
+                    "limit": limit, "total": total}
         # 专区分类 (comic=漫剧 / ai=AI剧 / human=真人短剧):
         # 官网榜单页数据, 20条/页, 404 即到底; 首页专区(9条)作兜底
         if str(tid) in ("comic", "ai", "human"):

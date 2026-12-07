@@ -81,7 +81,8 @@ class Spider(BaseSpider):
         cats.sort(key=lambda x: (0 if x["type_id"] == "adult" else 1, -x["_n"]))
         for c in cats:
             c.pop("_n", None)
-        return {"class": cats[:30], "filters": {}}
+        return {"class": [{"type_id": "episodes_rank", "type_name": "集数排名"}] + cats[:30],
+                "filters": {}}
 
     def _items(self, d):
         items = []
@@ -101,7 +102,67 @@ class Spider(BaseSpider):
         d = self._api("/dramas?page=1&pageSize=20")
         return {"list": self._items(d)}
 
+    _rank_cache = None
+    _rank_cache_at = 0.0
+
+    def _ranked_items(self):
+        now = time.time()
+        if Spider._rank_cache is not None and now - Spider._rank_cache_at < 1800:
+            return Spider._rank_cache
+        first = self._api("/dramas?page=1&pageSize=60")
+        total = int(first.get("total") or 0)
+        total_pages = max(1, (total + 59) // 60)
+        all_items = list(first.get("items") or [])
+
+        def fetch_page(pg):
+            sp = Spider()
+            sp.init()
+            d = sp._api("/dramas?page=%d&pageSize=60" % pg)
+            return d.get("items") or []
+
+        if total_pages > 1:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=8) as ex:
+                for items in ex.map(fetch_page, range(2, total_pages + 1)):
+                    all_items.extend(items)
+        seen = set()
+        uniq = []
+        for it in all_items:
+            if not isinstance(it, dict):
+                continue
+            did = it.get("id")
+            if did in seen:
+                continue
+            seen.add(did)
+            uniq.append(it)
+        uniq.sort(key=lambda it: (-int(it.get("totalEpisodes") or 0),
+                                  it.get("title") or ""))
+        Spider._rank_cache = uniq
+        Spider._rank_cache_at = now
+        return uniq
+
     def categoryContent(self, tid, pg, filter, extend):
+        if tid == "episodes_rank":
+            page = int(pg)
+            items = self._ranked_items()
+            limit = 20
+            total = len(items)
+            pagecount = max(1, (total + limit - 1) // limit)
+            start = (page - 1) * limit
+            vod_list = []
+            for i, it in enumerate(items[start:start + limit]):
+                did = it.get("id")
+                slug = "yanyu-%s" % did if did else it.get("slug", "")
+                vod_list.append({
+                    "vod_id": slug,
+                    "vod_name": it.get("title", ""),
+                    "vod_pic": it.get("coverUrl", ""),
+                    "vod_remarks": "第%d名 · 共%s集 | %.1f分" % (
+                        start + i + 1, it.get("totalEpisodes", "?"),
+                        it.get("score") or 0),
+                })
+            return {"list": vod_list, "page": page, "pagecount": pagecount,
+                    "limit": limit, "total": total}
         d = self._api("/dramas?category=%s&page=%s&pageSize=20" % (urllib.parse.quote(tid), pg))
         items = self._items(d)
         total = d.get("total", 0)
