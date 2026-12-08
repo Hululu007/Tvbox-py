@@ -14,7 +14,7 @@ except ImportError:
 class Spider(SpiderBase):
     def init(self, extend=""):
         self.siteName = "91成人短剧"
-        self.siteUrl = "https://91crdj.com"
+        self.siteUrl = "https://91crdjai.com"
         self._ua = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                     "AppleWebKit/537.36 (KHTML, like Gecko) "
                     "Chrome/120.0.0.0 Safari/537.36")
