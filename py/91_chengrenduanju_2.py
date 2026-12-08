@@ -500,17 +500,14 @@ class Spider(BaseSpider):
             return {}
 
     def playback(self, sid, ep, referer=None):
-        """JSON 接口直接取 m3u8（省一次 HTML 请求）
-        GET /videos/{id}/episodes/{n}/playback  +  X-Requested-With"""
-        url = "%s/videos/%s/episodes/%s/playback" % (self.HOST, sid, ep)
-        txt = self.fetch(url, ajax=True, referer=referer or (self.HOST + "/"))
-        if not txt:
-            return {}
+        """站点已改版：POST /api/videos/{id}/episodes/{n}/playback，m3u8 在 data.streams.main"""
+        url = "%s/api/videos/%s/episodes/%s/playback" % (self.HOST, sid, ep)
         try:
-            j = json.loads(txt)
+            r = self.session.post(url, headers={"Referer": referer or (self.HOST + "/")}, timeout=25)
+            j = r.json()
         except Exception:
             return {}
-        return (j.get("data") or {}) if j.get("status") in (1, "1", True) else (j.get("data") or {})
+        return j.get("data") or {}
 
     def playerContent(self, flag, id, vipFlags=None):
         raw = str(id or "")
@@ -525,9 +522,14 @@ class Spider(BaseSpider):
         ep = ep or "1"
 
         url = ""
+        header = {"User-Agent": self.UA, "Referer": self.HOST + "/"}
         d = self.playback(sid, ep, referer=self.detail_url(vid))
         if d:
-            url = d.get("src") or d.get("srcHevc") or ""
+            streams = d.get("streams") or {}
+            url = streams.get("main") or d.get("src") or d.get("srcHevc") or ""
+            cdn = d.get("cdn") or {}
+            if cdn.get("authKey") and cdn.get("authValue"):
+                header[cdn["authKey"]] = cdn["authValue"]
 
         # 兜底：解析播放页 playInitialData.current.src
         if not url:
@@ -540,9 +542,7 @@ class Spider(BaseSpider):
             return {"parse": 0, "playUrl": "", "url": "", "header": {}}
 
         url = self._unesc(url)
-        # auth_key 有时效，直连即可（实测无需 Referer / x-cdn-auth）
-        return {"parse": 0, "playUrl": "", "url": url,
-                "header": {"User-Agent": self.UA}}
+        return {"parse": 0, "playUrl": "", "url": url, "header": header}
 
     def localProxy(self, params):
         """本地代理：解密封面图。

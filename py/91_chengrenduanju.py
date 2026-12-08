@@ -265,6 +265,25 @@ class Spider(SpiderBase):
                 }
             }
 
+        # 站点已改版（91crdj.com 跳 91crdjai.com）：POST playback 接口取真实 m3u8
+        m_id = re.search(r'/(\d+)-[^/]+/(\d+)/?$', raw)
+        if m_id:
+            try:
+                api = "https://91crdjai.com/api/videos/%s/episodes/%s/playback" % (m_id.group(1), m_id.group(2))
+                req = urllib.request.Request(api, data=b"", method="POST", headers={
+                    "User-Agent": self._ua, "Referer": raw})
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    data = (json.loads(resp.read().decode("utf-8", errors="ignore")) or {}).get("data") or {}
+                url = (data.get("streams") or {}).get("main") or ""
+                if url:
+                    header = {"User-Agent": self._ua, "Referer": "https://91crdjai.com/"}
+                    cdn = data.get("cdn") or {}
+                    if cdn.get("authKey") and cdn.get("authValue"):
+                        header[cdn["authKey"]] = cdn["authValue"]
+                    return {"parse": 0, "url": url, "header": header}
+            except Exception:
+                pass
+
         # 播放页 → 抓真实 m3u8/mp4
         html = self._http_get(raw, referer=self.siteUrl + "/")
         if not html:
