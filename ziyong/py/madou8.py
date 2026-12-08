@@ -193,7 +193,7 @@ class Spider(BaseSpider):
             return {'parse': 0, 'url': '', 'header': header}
         if len(urls) == 2:
             return {'parse': 0, 'url': urls[1], 'header': header}
-        return {'parse': 0, 'url': urls, 'header': header}
+        return {'parse': 0, 'url': urls[1], 'header': header}
 
     def isVideoFormat(self, url):
         return bool(re.search(r'\.(m3u8|mp4)(\?|$)', url or '', re.I))

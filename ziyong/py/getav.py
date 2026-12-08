@@ -656,7 +656,7 @@ class Spider(SpiderBase):
             "Origin": self.baseHost
         }
         return {
-            "parse": 0,
+            "parse": 0 if __import__("re").search(r"\.(m3u8|mp4|flv|mp3)(\?|$)", play_url, __import__("re").I) else 1,
             "jx": 0,
             "url": play_url,
             "header": headers

@@ -188,7 +188,7 @@ class Spider(Spider):
         play = self.extractPlay(html)
         if play:
             return {"parse": 0, "url": play, "header": self.headers}
-        return {"parse": 1, "url": url, "header": self.headers}
+        return {"parse": 1, "url": url if str(url).startswith("http") else self.host + "/view/" + ps[0], "header": self.headers}
 
     def localProxy(self, param):
         return [200, "video/MP2T", {}, ""]

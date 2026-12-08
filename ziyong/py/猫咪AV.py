@@ -401,7 +401,7 @@ class Spider(BaseSpider):
                 if parsed.netloc:
                     referer = f'{parsed.scheme}://{parsed.netloc}/'
             return {
-                'parse': 0,
+                'parse': 0 if __import__('re').search(r'\.(m3u8|mp4|flv|mp3)(\?|$)', str(id), __import__('re').I) else 1,
                 'url': id,
                 'header': {
                     'Referer': referer,

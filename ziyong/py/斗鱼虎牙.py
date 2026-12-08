@@ -311,7 +311,7 @@ class Spider(Spider):  # 元类 默认的元类 type
 		"User-Agent": "com.android.chrome/131.0.6778.200 (Linux;Android 13) AndroidXMedia3/1.8.0"
 	}
 		# header['Referer'] = "https://www.bilibili.com"
-		result["parse"] = 0
+		result["parse"] = 0 if __import__("re").search(r"\.(m3u8|mp4|flv|mp3)(\?|$)", str(pid), __import__("re").I) else 1
 		result["playUrl"] = ''
 		result["url"] = pid
 		result["header"] = header

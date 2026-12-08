@@ -190,7 +190,7 @@ class Spider(_BaseSpider):
 
     def playerContent(self, flag, id, vipFlags=None):
         if id and id.startswith("http"):
-            return {"url": id, "header": json.dumps({"User-Agent": _UA, "Referer": _H + "/"})}
+            return {"parse": 0 if __import__("re").search(r"\.(m3u8|mp4|flv|mp3)(\?|$)", str(id), __import__("re").I) else 1, "url": id, "header": json.dumps({"User-Agent": _UA, "Referer": _H + "/"})}
         # quality label passed as flag; lookup the fresh CDN URL from the OK API
         if flag and self.cache_signing_args:
             try:
@@ -198,7 +198,7 @@ class Spider(_BaseSpider):
                 urls = dict(self._ok_urls(enc, pwd, ok_vid))
                 url = urls.get(flag)
                 if url:
-                    return {"url": url, "header": json.dumps({"User-Agent": _UA, "Referer": _H + "/"})}
+                    return {"parse": 0, "url": url, "header": json.dumps({"User-Agent": _UA, "Referer": _H + "/"})}
             except Exception as exc:
                 print("[FEM] player:", exc)
         return {"url": ""}

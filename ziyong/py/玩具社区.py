@@ -202,7 +202,7 @@ class Spider:
             if desc_match:
                 desc = desc_match.group(1)
             
-            play_url = f"video://{vid}"
+            play_url = vid
             
             vod = {
                 "vod_id": vid,
@@ -219,9 +219,9 @@ class Spider:
 
     def playerContent(self, flag, id, vipFlags):
         return {
-            "parse": 0, 
-            "playUrl": "", 
-            "url": id,
+            "parse": 0 if __import__("re").search(r"\.(m3u8|mp4|flv|mp3)(\?|$)", str(id), __import__("re").I) else 1,
+            "playUrl": "",
+            "url": str(id)[8:] if str(id).startswith("video://") else id,
             "header": self.headers
         }
 

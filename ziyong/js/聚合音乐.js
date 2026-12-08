@@ -451,9 +451,9 @@ async function playWangyi(id) {
             if (song.album && song.album.picUrl) cover = song.album.picUrl + '?param=500y500';
             else if (song.al && song.al.picUrl) cover = song.al.picUrl + '?param=500y500';
         }
-        return JSON.stringify({ parse: 0, url: songUrl, header: baseHeaders, lrc: lyric, cover: cover, pic: cover, height: 720 });
+        return JSON.stringify({ parse: /\.(m3u8|mp4|flv|mp3|m4a)(\?|$)/i.test(songUrl||'') ? 0 : 1, url: songUrl, header: baseHeaders, lrc: lyric, cover: cover, pic: cover, height: 720 });
     } catch (e) {
-        return JSON.stringify({ parse: 0, url: id });
+        return JSON.stringify({ parse: /\.(m3u8|mp4|flv|mp3|m4a)(\?|$)/i.test(id||'') ? 0 : 1, url: id });
     }
 }
 
@@ -506,12 +506,12 @@ async function playTinghai(id) {
                 picUrl = picRes.trim().replace('/500/', '/2160/');
             } catch (e) {}
         }
-        const result = { parse: 0, url: url || '', header: baseHeaders, height: 720 };
+        const result = { parse: /\.(m3u8|mp4|flv|mp3|m4a)(\?|$)/i.test(url||'') ? 0 : 1, url: url || '', header: baseHeaders, height: 720 };
         if (picUrl) { result.pic = picUrl; result.cover = picUrl; }
         if (lrc && lrc !== '暂无歌词') result.lrc = lrc;
         return JSON.stringify(result);
     } catch (e) {
-        return JSON.stringify({ parse: 0, url: id });
+        return JSON.stringify({ parse: /\.(m3u8|mp4|flv|mp3|m4a)(\?|$)/i.test(id||'') ? 0 : 1, url: id });
     }
 }
 
@@ -523,7 +523,7 @@ async function playMitu(id) {
             subt = 'data:text/plain;charset=utf-8,' + encodeURIComponent(playData.lrc);
         }
         return JSON.stringify({
-            parse: 0,
+            parse: /\.(m3u8|mp4|flv|mp3|m4a)(\?|$)/i.test(playData.url||'') ? 0 : 1,
             url: playData.url,
             header: { ...baseHeaders, 'Referer': rule.mitu.referer },
             lrc: playData.lrc,
@@ -533,7 +533,7 @@ async function playMitu(id) {
             height: 720
         });
     } catch (e) {
-        return JSON.stringify({ parse: 0, url: id });
+        return JSON.stringify({ parse: /\.(m3u8|mp4|flv|mp3|m4a)(\?|$)/i.test(id||'') ? 0 : 1, url: id });
     }
 }
 
@@ -688,9 +688,9 @@ async function play(flag, id, flags) {
         return await playWangyi(id);
     }
     if (flag.includes('听海')) return await playTinghai(id);
-    if (flag.includes('网盘下载')) return JSON.stringify({ parse: 0, url: id });
+    if (flag.includes('网盘下载')) return JSON.stringify({ parse: /\.(m3u8|mp4|flv|mp3|m4a)(\?|$)/i.test(id||'') ? 0 : 1, url: id });
     if (flag.includes('在线播放')) return await playMitu(id);
-    return JSON.stringify({ parse: 0, url: id });
+    return JSON.stringify({ parse: /\.(m3u8|mp4|flv|mp3)(\?|$)/i.test(id) ? 0 : 1, url: id });
 }
 
 async function search(wd, quick, pg) {
