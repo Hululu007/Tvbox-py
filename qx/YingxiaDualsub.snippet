@@ -1,7 +1,0 @@
-# Yingxia 双语字幕翻译
-# 拦截 Yingxia 拉取的外挂字幕（SRT/VTT/ASS/SSA），机翻中文拼成双语。
-# hostname = * 会解密全部 HTTPS 流量，只在看视频时开启本重写，看完关掉；
-# 若知道字幕域名，把 * 换成具体域名更稳妥。
-hostname = *
-
-^https?:\/\/[^?]+\.(srt|vtt|ass|ssa)($|\?) url script-response-body https://raw.githubusercontent.com/meng19871219/Tvbox-py/main/qx/YingxiaDualsub.js
