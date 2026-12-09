@@ -106,10 +106,66 @@ async function searchJavzimu(code) {
     });
 }
 
+// AVSubtitles 的 zip 必须带会话 Cookie 下载，app 拿地址下载时带不上脚本会话的 Cookie
+// （PHPSESSID 在搜索时就种下了，下载页不再下发新 Cookie，提取不到），站方会 302 到 error_403。
+// 所以脚本自己带会话下载 zip（iso-8859-1 无损拿字节），pako 解压，返回字幕文本。
+function latin1Bytes(text) {
+    const out = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 255;
+    return out;
+}
+function decodeSubText(bytes) {
+    if (bytes[0] === 0xFF && bytes[1] === 0xFE) return new TextDecoder('utf-16le').decode(bytes);
+    if (bytes[0] === 0xFE && bytes[1] === 0xFF) return new TextDecoder('utf-16be').decode(bytes);
+    const utf8 = new TextDecoder('utf-8').decode(bytes);
+    const bad = (utf8.match(/\uFFFD/g) || []).length;
+    if (bad > 4) {
+        const gb = new TextDecoder('gb18030').decode(bytes);
+        if ((gb.match(/\uFFFD/g) || []).length < bad) return gb;
+    }
+    return utf8;
+}
+function unzipSubtitle(bytes) {
+    const u16 = o => bytes[o] | (bytes[o + 1] << 8);
+    const u32 = o => (bytes[o] | (bytes[o + 1] << 8) | (bytes[o + 2] << 16) | (bytes[o + 3] << 24)) >>> 0;
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= 0 && i >= bytes.length - 65557; i--) {
+        if (u32(i) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new SubtitleError('downloadFailed', 'AVSubtitles 下载的不是 zip');
+    const count = u16(eocd + 10);
+    let p = u32(eocd + 16);
+    let best = null;
+    for (let n = 0; n < count && p + 46 <= bytes.length; n++) {
+        if (u32(p) !== 0x02014b50) break;
+        const method = u16(p + 10), size = u32(p + 24);
+        const nameLen = u16(p + 28), extraLen = u16(p + 30), commentLen = u16(p + 32);
+        const local = u32(p + 42);
+        const nameBytes = bytes.subarray(p + 46, p + 46 + nameLen);
+        let name = new TextDecoder('utf-8').decode(nameBytes);
+        if (name.includes('\uFFFD')) name = new TextDecoder('gb18030').decode(nameBytes);
+        if (/\.(srt|ass|ssa|vtt)$/i.test(name) && !name.startsWith('__MACOSX/')) {
+            if (!best || size > best.size) best = { name, method, size, local };
+        }
+        p += 46 + nameLen + extraLen + commentLen;
+    }
+    if (!best) throw new SubtitleError('downloadFailed', 'AVSubtitles zip 里没有字幕文件');
+    const lp = best.local;
+    if (u32(lp) !== 0x04034b50) throw new SubtitleError('downloadFailed', 'AVSubtitles zip 损坏');
+    const dataAt = lp + 30 + u16(lp + 26) + u16(lp + 28);
+    const compSize = u32(lp + 18) || (bytes.length - dataAt);
+    const comp = bytes.subarray(dataAt, dataAt + compSize);
+    let data;
+    if (best.method === 0) data = comp;
+    else if (best.method === 8) data = globalThis.pako.inflateRaw(comp);
+    else throw new SubtitleError('downloadFailed', 'AVSubtitles zip 压缩方式不支持');
+    return { name: best.name.split('/').pop(), text: decodeSubText(data) };
+}
+
 const subtitleSource = {
     manifest: {
-        schema: 1, id: 'jav-subs-3in1', name: '番号字幕（迅雷/JAV字幕/AVSubtitles/SubtitleCat）',
-        version: '1', minimumHost: 1,
+        schema: 1, id: 'jav-subs-3in1', name: '番号字幕（迅雷/JAV字幕/SubtitleCat/AVSubtitles）',
+        version: '2', minimumHost: 1,
         domains: ['api-shoulei-ssl.xunlei.com', 'geilijiasu.com', 'avsubtitles.com', 'subtitlecat.com', 'javzimu.com'],
         languages: ['zh-Hans', 'zh-Hant', 'en', 'ja'],
         homepage: 'https://avsubtitles.com',
@@ -125,7 +181,7 @@ const subtitleSource = {
             safe(() => searchAvsub(query)),
             safe(() => searchSubcat(query)),
         ]);
-        const srcRank = t => t.startsWith('[迅雷]') ? 0 : t.startsWith('[JAV字幕]') ? 1 : t.startsWith('[AVSubtitles]') ? 2 : 3;
+        const srcRank = t => t.startsWith('[迅雷]') ? 0 : t.startsWith('[JAV字幕]') ? 1 : t.startsWith('[SubtitleCat]') ? 2 : 3;
         return [...xl, ...jz, ...av, ...sc]
             .sort((a, b) => langRank(a.language) - langRank(b.language) || srcRank(a.title) - srcRank(b.title))
             .slice(0, 20);
@@ -160,16 +216,17 @@ const subtitleSource = {
             const subid = detail.text.match(/name="subid" value="(\d+)"/)?.[1];
             const revid = detail.text.match(/name="revid" value="(\d+)"/)?.[1];
             if (!subid || !revid) throw new SubtitleError('downloadFailed', 'AVSubtitles 找不到下载参数');
-            // 下载需要会话 Cookie：先开下载页拿 PHPSESSID，再带 Cookie+Referer 给 app 下 zip（Yingxia 支持 ZIP 字幕）
+            // 先开下载页让会话生效，再由脚本自己带会话 Cookie 下载 zip 解压返回文本
             const dlPage = `https://www.avsubtitles.com/download_page.php?subid=${subid}&revid=${revid}`;
-            const session = await $http.get(dlPage, { headers: { 'User-Agent': UA } });
-            const setCookie = session.headers['set-cookie'] || session.headers['Set-Cookie'] || '';
-            const cookie = (String(setCookie).match(/PHPSESSID=[^;]+/) || [''])[0];
-            return {
-                url: `https://www.avsubtitles.com/download_sub.php?subid=${subid}&revid=${revid}`,
-                name: `avsubtitles-${subid}.zip`,
-                headers: { 'User-Agent': UA, Referer: dlPage, ...(cookie ? { Cookie: cookie } : {}) },
-            };
+            await $http.get(dlPage, { headers: { 'User-Agent': UA } });
+            const zip = await $http.get(`https://www.avsubtitles.com/download_sub.php?subid=${subid}&revid=${revid}`,
+                { headers: { 'User-Agent': UA, Referer: dlPage }, encoding: 'iso-8859-1' });
+            if (!zip.ok) throw SubtitleError.from(zip, 'AVSubtitles');
+            const sub = unzipSubtitle(latin1Bytes(zip.text));
+            if (!sub.text.includes('-->') && !sub.text.includes('[Events]')) {
+                throw new SubtitleError('downloadFailed', 'AVSubtitles 字幕内容异常');
+            }
+            return { text: sub.text, name: sub.name, format: sub.name.split('.').pop().toLowerCase() };
         }
         throw new SubtitleError('failed', '未知字幕来源');
     },
