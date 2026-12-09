@@ -191,6 +191,53 @@ class Spider(Spider):
         return {"list": items, "page": pg, "pagecount": pagecount,
                 "limit": 60, "total": total}
 
+    def _parse_eps(self, text, href, total):
+        # 截取 aj-eps-list 完整区块(数 div 层级, 避免内层 div 截断)
+        block = ""
+        start = text.find("aj-eps-list")
+        if start >= 0:
+            tag_start = text.rfind("<div", 0, start)
+            pos = text.find(">", start)
+            if tag_start >= 0 and pos >= 0:
+                depth, i = 1, pos + 1
+                while i < len(text) and depth > 0:
+                    nxt_open = text.find("<div", i)
+                    nxt_close = text.find("</div>", i)
+                    if nxt_close < 0:
+                        break
+                    if 0 <= nxt_open < nxt_close:
+                        depth += 1
+                        i = nxt_open + 4
+                    else:
+                        depth -= 1
+                        i = nxt_close + 6
+                block = text[pos + 1:i - 6] if depth == 0 else text[pos + 1:]
+        found = {}
+        for a_tag in re.findall(r"<a\b[^>]*>", block):
+            href_m = re.search(r'href="([^"]+)"', a_tag)
+            if not href_m:
+                continue
+            ep_href = html.unescape(href_m.group(1)).strip()
+            title_m = re.search(r'title="([^"]*)"', a_tag)
+            # 集名带隐藏干扰字, 必须清洗, 否则 Yingxia 解析不出选集按钮
+            title = self._txt(title_m.group(1)) if title_m else ""
+            j_m = re.search(r"[?&]j=(\d+)", ep_href)
+            num_m = re.search(r"第\s*0*(\d+)\s*集", title) or re.search(r"0*(\d+)", title)
+            num = int(j_m.group(1)) if j_m else (int(num_m.group(1)) if num_m else 0)
+            if num <= 0:
+                num = 1 if ep_href.split("?")[0] == href.split("?")[0] else len(found) + 1
+            if num not in found:
+                found[num] = ep_href
+        # 数量与「共X集」不一致时用 ?j= 构造兜底
+        if total > 0 and len(found) < total:
+            base = href.split("?")[0]
+            for n in range(1, total + 1):
+                if n not in found:
+                    found[n] = base if n == 1 else "%s?j=%d" % (base, n)
+        if not found:
+            return ["第01集$" + href]
+        return ["第%02d集$%s" % (n, found[n]) for n in sorted(found)]
+
     def detailContent(self, ids):
         href = ids[0]
         url = self._fix(href)
@@ -203,13 +250,9 @@ class Spider(Spider):
         remark = ("共%s集" % remark_m.group(1)) if remark_m else ""
         if remark_m and self._txt(remark_m.group(2)) and "集" not in self._txt(remark_m.group(2)):
             remark += " · " + self._txt(remark_m.group(2))
-        eps = []
-        eps_block = re.search(r'aj-eps-list">(.*?)</div>', text, re.S)
-        if eps_block:
-            for ep_href, ep_title in re.findall(r'<a href="([^"]+)" title="([^"]*)"', eps_block.group(1)):
-                eps.append("%s$%s" % (ep_title.strip(), ep_href))
-        if not eps:
-            eps = ["第01集$" + href]
+        total_m = re.search(r"共\s*(\d+)\s*集", remark)
+        total = int(total_m.group(1)) if total_m else 0
+        eps = self._parse_eps(text, href, total)
         desc_m = re.search(r'剧情简介</[^>]+>\s*<[^>]+>(.*?)</', text, re.S)
         desc = self._txt(desc_m.group(1)) if desc_m else ""
         tags = []
