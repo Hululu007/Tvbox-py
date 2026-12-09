@@ -9,6 +9,11 @@ import urllib.request
 from html.parser import HTMLParser
 
 try:
+    import requests
+except Exception:
+    requests = None
+
+try:
     from base.spider import Spider as _BaseSpider
 except Exception:
     _BaseSpider = object
@@ -595,7 +600,11 @@ class Spider(_BaseSpider):
         except Exception:
             seconds = 18
         self.timeout = min(max(seconds, 5), 45)
-        self.ua = str(cfg.get("ua") or DEFAULT_UA)
+        # 默认移动 UA：桌面 UA 在手机 IP 上更容易触发 Cloudflare 挑战
+        # （播放页已实测如此）；extend 里填了 ua/票据 UA 时以填写的为准。
+        self.ua = str(cfg.get("ua") or MOBILE_UA)
+        self._session = None
+        self._use_blog = False
         now = time.time()
         base_host = urllib.parse.urlsplit(self.base).netloc
         if cfg.get("cookie"):
@@ -640,27 +649,44 @@ class Spider(_BaseSpider):
         target = str(url or "")
         if query:
             target = target + ("&" if "?" in target else "?") + urllib.parse.urlencode(query)
-        request = urllib.request.Request(target, headers=self._headers_for(target, referer))
+        headers = self._headers_for(target, referer)
         status = 0
         final = target
         raw = b""
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                status = response.status
-                final = response.geturl()
-                raw = response.read()
-        except urllib.error.HTTPError as err:
-            status = err.code or 0
+        # 优先 requests：Yingxia 壳只拦截 requests.Session.send，给它加系统代理
+        # 和 Cloudflare 中继（WebView 过验证后用苹果网络栈代抓）。urllib 直连
+        # 两样都吃不到，手机上 supjav.com/blog 都会被挑战页挡住、列表为空；
+        # VM/服务器 IP 不被挡，所以本地测不出来。无 requests 时才走 urllib。
+        if requests is not None:
             try:
-                final = err.geturl() or target
-            except Exception:
-                final = target
+                if getattr(self, "_session", None) is None:
+                    self._session = requests.Session()
+                response = self._session.get(target, headers=headers,
+                                             timeout=(6, self.timeout), allow_redirects=True)
+                status = response.status_code
+                final = response.url or target
+                raw = response.content or b""
+            except Exception as err:
+                raise _FetchFail("NETWORK: %s" % err)
+        else:
+            request = urllib.request.Request(target, headers=headers)
             try:
-                raw = err.read()
-            except Exception as read_err:
-                raw = getattr(read_err, "partial", b"") or b""
-        except Exception as err:
-            raise _FetchFail("NETWORK: %s" % err)
+                with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                    status = response.status
+                    final = response.geturl()
+                    raw = response.read()
+            except urllib.error.HTTPError as err:
+                status = err.code or 0
+                try:
+                    final = err.geturl() or target
+                except Exception:
+                    final = target
+                try:
+                    raw = err.read()
+                except Exception as read_err:
+                    raw = getattr(read_err, "partial", b"") or b""
+            except Exception as err:
+                raise _FetchFail("NETWORK: %s" % err)
         if raw[:2] == b"\x1f\x8b":
             try:
                 raw = gzip.decompress(raw)
@@ -726,7 +752,8 @@ class Spider(_BaseSpider):
                 pass
         try:
             status, final, text = self._fetch(self._home_url())
-        except _FetchFail:
+        except Exception:
+            # 首页被挡/失败不中断分类：用默认 profile 继续，分类抓取自带 blog 兜底
             self._prof = prof
             return prof
         root = _parse_html(text)
@@ -947,6 +974,9 @@ class Spider(_BaseSpider):
             items = self._blog_items(url)
         except Exception:
             return None
+        if items:
+            # com 已确认不可用：本会话后续分类/搜索直走 blog，不再每次等 com 超时
+            self._use_blog = True
         return self._list_result(items, page, len(items) >= 24, FALLBACK_MSG)
 
     def homeVideoContent(self):
@@ -990,11 +1020,25 @@ class Spider(_BaseSpider):
         route_url = self._route_url(str(tid or ""))
         if not route_url:
             return self._list_result([], page, False, "当前站点没有这个分类")
+        if getattr(self, "mix", False) and getattr(self, "_use_blog", False):
+            fb = self._blog_fallback(tid, page)
+            if fb is not None and fb.get("list"):
+                return fb
         try:
             prof = self._profile()
             url = self._page_url(route_url, page, prof["paging"])
             status, final, text = self._fetch(url)
             items, root = self._parse_cards(text, final)
+            if items:
+                mismatch = self._assert_route(root, final, route_url, page)
+                if not mismatch:
+                    return self._list_result(items, page, self._has_next(root, final, page))
+            # com 返回空列表/栏目不匹配/结构对不上（手机上常见：挑战页没被
+            # _Blocked 识别、年龄门、地区页）时同样切 blog 镜像，不再直接空
+            if getattr(self, "mix", False):
+                fb = self._blog_fallback(tid, page)
+                if fb is not None and fb.get("list"):
+                    return fb
             if not items and "box-item" in text:
                 return self._list_result([], page, False, "页面结构与内容目录不匹配，请更新源")
             mismatch = self._assert_route(root, final, route_url, page)
@@ -1004,10 +1048,14 @@ class Spider(_BaseSpider):
         except _Blocked:
             if getattr(self, "mix", False):
                 fb = self._blog_fallback(tid, page)
-                if fb is not None:
+                if fb is not None and fb.get("list"):
                     return fb
             return self._list_result([], page, False, BLOCK_MSG)
         except Exception as err:
+            if getattr(self, "mix", False):
+                fb = self._blog_fallback(tid, page)
+                if fb is not None and fb.get("list"):
+                    return fb
             return self._list_result([], page, False, "分类加载失败：%s" % err)
 
     def searchContent(self, key, quick, pg="1"):
@@ -1022,6 +1070,13 @@ class Spider(_BaseSpider):
             return self._list_result([], page, False)
         if len(keyword) > 200:
             return self._list_result([], page, False, "搜索词长度不能超过 200 个字符")
+        if getattr(self, "mix", False) and getattr(self, "_use_blog", False):
+            try:
+                items = self._blog_items(DEFAULT_SITE + "/search", query={"keyword": keyword})
+                if items:
+                    return self._list_result(items, page, False, FALLBACK_MSG)
+            except Exception:
+                pass
         try:
             prof = self._profile()
             query = {prof["search_key"]: keyword}
@@ -1032,6 +1087,17 @@ class Spider(_BaseSpider):
             else:
                 status, final, text = self._fetch(self._page_url(prof["search_url"], page, "path"), query=query)
             items, root = self._parse_cards(text, final)
+            if items:
+                mismatch = self._assert_route(root, final, prof["search_url"], page)
+                if not mismatch:
+                    return self._list_result(items, page, self._has_next(root, final, page))
+            if getattr(self, "mix", False):
+                try:
+                    blog_items = self._blog_items(DEFAULT_SITE + "/search", query={"keyword": keyword})
+                    if blog_items:
+                        return self._list_result(blog_items, page, False, FALLBACK_MSG)
+                except Exception:
+                    pass
             if not items and "box-item" in text:
                 return self._list_result([], page, False, "页面结构与内容目录不匹配，请更新源")
             mismatch = self._assert_route(root, final, prof["search_url"], page)
@@ -1042,11 +1108,19 @@ class Spider(_BaseSpider):
             if getattr(self, "mix", False):
                 try:
                     items = self._blog_items(DEFAULT_SITE + "/search", query={"keyword": keyword})
-                    return self._list_result(items, page, False, FALLBACK_MSG)
+                    if items:
+                        return self._list_result(items, page, False, FALLBACK_MSG)
                 except Exception:
                     pass
             return self._list_result([], page, False, BLOCK_MSG)
         except Exception as err:
+            if getattr(self, "mix", False):
+                try:
+                    items = self._blog_items(DEFAULT_SITE + "/search", query={"keyword": keyword})
+                    if items:
+                        return self._list_result(items, page, False, FALLBACK_MSG)
+                except Exception:
+                    pass
             return self._list_result([], page, False, "搜索失败：%s" % err)
 
 
