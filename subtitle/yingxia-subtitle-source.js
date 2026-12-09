@@ -24,22 +24,43 @@ function unescapeHtml(s) {
         .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ');
 }
 async function safe(fn) { try { return await fn(); } catch { return []; } }
+// 慢源限时：超过 ms 还没回来就当它没结果，不能拖着整个搜索被 app 的时限放弃
+function within(promise, ms) {
+    return Promise.race([promise, new Promise(done => setTimeout(() => done([]), ms))]);
+}
+// app 会按设备语言给候选打分重排（英文也在设备语言里，会标“你的语言”），
+// 脚本返回顺序压不过它。中文候选带 downloads 加权（app 热度分上限 +10），
+// 保证简体排在英文前面；繁体次之。
+function zhBoost(language) {
+    return language === 'zh-Hans' ? 100000 : language === 'zh-Hant' ? 10000 : undefined;
+}
 
-// 迅雷字幕库：中字主力，srt 直链
+// 迅雷字幕库：中字主力，srt 直链。手机网络下单次请求可能失败/超时，
+// 失败或空结果时换小写番号再试一次，中文候选必须拿到。
 async function searchXunlei(code) {
-    const r = await $http.get('https://api-shoulei-ssl.xunlei.com/oracle/subtitle', { query: { name: code }, headers: { 'User-Agent': UA } });
-    if (!r.ok) return [];
-    const data = r.json()?.data || [];
-    const seen = new Set();
-    return data.filter(x => x.url && !seen.has(x.url) && seen.add(x.url)).slice(0, 8).map(x => {
-        const langs = (x.languages || []).join('/');
-        const language = /简/.test(langs) ? 'zh-Hans' : /繁/.test(langs) ? 'zh-Hant' : /英/.test(langs) ? 'en' : '';
-        return {
-            id: 'xunlei:' + (x.gcid || x.url), title: `[迅雷] ${x.name || code} ${langs}`,
-            language, format: (x.ext || 'srt').toLowerCase(), downloads: x.score || undefined,
-            token: JSON.stringify({ src: 'xunlei', url: x.url, name: x.name || code + '.srt' }),
-        };
-    });
+    for (const name of [code, code.toLowerCase()]) {
+        const out = await safe(async () => {
+            const r = await $http.get('https://api-shoulei-ssl.xunlei.com/oracle/subtitle',
+                { query: { name }, headers: { 'User-Agent': UA }, timeout: 3000 });
+            if (!r.ok) return [];
+            const data = r.json()?.data || [];
+            const seen = new Set();
+            // 同名重复条目很多，按文件名去重；文件名带番号的排前面，最多 4 条
+            const uniq = data.filter(x => x.url && !seen.has((x.name || x.url).toLowerCase()) && seen.add((x.name || x.url).toLowerCase()));
+            uniq.sort((a, b) => (String(b.name || '').toUpperCase().includes(code) ? 1 : 0) - (String(a.name || '').toUpperCase().includes(code) ? 1 : 0));
+            return uniq.slice(0, 4).map(x => {
+                const langs = (x.languages || []).join('/');
+                const language = /简/.test(langs) ? 'zh-Hans' : /繁/.test(langs) ? 'zh-Hant' : /英/.test(langs) ? 'en' : 'zh-Hans';
+                return {
+                    id: 'xunlei:' + (x.gcid || x.url), title: `[迅雷] ${x.name || code} ${langs}`,
+                    language, format: (x.ext || 'srt').toLowerCase(), downloads: zhBoost(language),
+                    token: JSON.stringify({ src: 'xunlei', url: x.url, name: x.name || code + '.srt' }),
+                };
+            });
+        });
+        if (out.length) return out;
+    }
+    return [];
 }
 
 // AVSubtitles：搜索→影片页→字幕行（中文/英文/日文），下载 zip 免登录（resolve 时建会话）
@@ -57,7 +78,7 @@ async function searchAvsub(code) {
         const language = m[2] === 'zh' ? 'zh-Hans' : m[2];
         out.push({
             id: 'avsub:' + m[3], title: `[AVSubtitles] ${code} ${m[2] === 'zh' ? '中文' : m[2] === 'en' ? 'English' : '日本語'}`,
-            language, format: 'srt',
+            language, format: 'srt', downloads: zhBoost(language),
             token: JSON.stringify({ src: 'avsub', path: m[1] }),
         });
     }
@@ -77,9 +98,9 @@ async function searchSubcat(code) {
         if (seen.has(path)) continue;
         seen.add(path);
         const name = decodeURIComponent(path.split('/').pop().replace(/\.html$/, ''));
-        const language = /简体|中文|zh/i.test(name) ? 'zh-Hans' : /english/i.test(name) ? 'en' : /japanese/i.test(name) ? 'ja' : '';
+        const language = /zh[-_.]?tw|繁/i.test(name) ? 'zh-Hant' : /简体|中文|zh[-_.]?(cn|hans)|\.zh\b/i.test(name) ? 'zh-Hans' : /english|[-_.]en\b|preview-en/i.test(name) ? 'en' : /japanese|[-_.]ja\b|whisperjav/i.test(name) ? 'ja' : '';
         out.push({
-            id: 'subcat:' + path, title: `[SubtitleCat] ${name}`, language, format: 'srt',
+            id: 'subcat:' + path, title: `[SubtitleCat] ${name}`, language, format: 'srt', downloads: zhBoost(language),
             token: JSON.stringify({ src: 'subcat', path }),
         });
     }
@@ -100,7 +121,7 @@ async function searchJavzimu(code) {
         const language = /繁/.test(langs) ? 'zh-Hant' : /英|en/i.test(langs) ? 'en' : 'zh-Hans';
         return {
             id: 'javzimu:' + (x.cid || x.url), title: `[JAV字幕] ${x.name || code} ${langs}`,
-            language, format: String(x.ext || 'srt').toLowerCase(),
+            language, format: String(x.ext || 'srt').toLowerCase(), downloads: zhBoost(language),
             token: JSON.stringify({ src: 'javzimu', cid: x.cid, ext: x.ext || 'srt', name: x.name || code + '.srt', ts: x._ts || x.ts, sig: x._sig || x.sig, url: x.url }),
         };
     });
@@ -165,7 +186,7 @@ function unzipSubtitle(bytes) {
 const subtitleSource = {
     manifest: {
         schema: 1, id: 'jav-subs-3in1', name: '番号字幕（迅雷/JAV字幕/SubtitleCat/AVSubtitles）',
-        version: '2', minimumHost: 1,
+        version: '3', minimumHost: 1,
         domains: ['api-shoulei-ssl.xunlei.com', 'geilijiasu.com', 'avsubtitles.com', 'subtitlecat.com', 'javzimu.com'],
         languages: ['zh-Hans', 'zh-Hant', 'en', 'ja'],
         homepage: 'https://avsubtitles.com',
@@ -175,16 +196,20 @@ const subtitleSource = {
         const code = codeOf(hint);
         const query = code || String(hint.title || '').trim();
         if (!query) return [];
+        // 迅雷先行并给足重试时间；其余三源限时，慢了就放弃，不能拖死整个搜索
         const [xl, jz, av, sc] = await Promise.all([
-            safe(() => searchXunlei(query)),
-            safe(() => searchJavzimu(query)),
-            safe(() => searchAvsub(query)),
-            safe(() => searchSubcat(query)),
+            searchXunlei(query),
+            within(safe(() => searchJavzimu(query)), 6000),
+            within(safe(() => searchAvsub(query)), 6000),
+            within(safe(() => searchSubcat(query)), 6000),
         ]);
         const srcRank = t => t.startsWith('[迅雷]') ? 0 : t.startsWith('[JAV字幕]') ? 1 : t.startsWith('[SubtitleCat]') ? 2 : 3;
-        return [...xl, ...jz, ...av, ...sc]
-            .sort((a, b) => langRank(a.language) - langRank(b.language) || srcRank(a.title) - srcRank(b.title))
-            .slice(0, 20);
+        const sorted = [...xl, ...jz, ...sc, ...av]
+            .sort((a, b) => langRank(a.language) - langRank(b.language) || srcRank(a.title) - srcRank(b.title));
+        // 中文全保留，非中文最多留 6 条，免得英文/日文把列表挤满
+        const zh = sorted.filter(c => langRank(c.language) <= 1);
+        const other = sorted.filter(c => langRank(c.language) > 1).slice(0, 6);
+        return [...zh, ...other].slice(0, 20);
     },
 
     async resolve(candidate, context) {
