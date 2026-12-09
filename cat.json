@@ -2690,6 +2690,24 @@
    "searchable": 1,
    "quickSearch": 1,
    "filterable": 0
+  },
+  {
+   "key": "ai2048",
+   "name": "2048AI",
+   "type": 3,
+   "api": "./py/ai2048.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0
+  },
+  {
+   "key": "chaoliu",
+   "name": "潮流AV",
+   "type": 3,
+   "api": "./py/chaoliu.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0
   }
  ]
 }
