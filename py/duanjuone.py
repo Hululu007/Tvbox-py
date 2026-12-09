@@ -16,11 +16,16 @@
 #   需开通 VIP/积分购买整部并填 Cookie）。不硬编码任何账号。
 # 注意：VM 出口 IP 被 duanju.one 的 Cloudflare 挑战挡（403 Just a moment），
 #   新加坡 IP 与手机 IP 正常；requests 版插件无法自解人机验证。
+# 健壮性（2026-12-09）：Wilson 手机列表全空，疑似出口 IP 被 CF 挑战/429
+#   限流。_get 加退避重试（换 UA、429 尊重 Retry-After），列表结果会话内
+#   缓存（新鲜期 10 分钟，抓取失败回上次成功列表），剧场分类失败时尝试
+#   首页无参地址填充。播放逻辑未动。
 
 import re
 import json
 import html as _html
 import random
+import time
 import urllib.parse
 
 try:
@@ -45,6 +50,17 @@ class Spider(BaseSpider):
     UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
           "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 "
           "Mobile/15E148 Safari/604.1")
+    # 重试时轮换 UA：移动 -> 桌面 -> 另一移动版本，避开单 UA 被 CF 盯上
+    UA_POOL = [
+        UA,
+        ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+         "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"),
+        ("Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) "
+         "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 "
+         "Mobile/15E148 Safari/604.1"),
+    ]
+    CACHE_TTL = 600        # 列表新鲜缓存 10 分钟，期内不重复请求（防限流）
+    CACHE_STALE_TTL = 3600  # 抓取失败时可用上次成功列表兜底的时长
     TAGS = [
         ("Editor-Choice", "小编推荐"), ("girl-dom", "GB向"), ("ntr", "NTR"),
         ("sm-ai-dramer", "SM调教"), ("Xianxia", "仙侠"),
@@ -69,6 +85,7 @@ class Spider(BaseSpider):
         self.host = self.DEFAULT_HOST
         self.cookie = ""
         self.session = requests.Session() if _HAS_REQUESTS else None
+        self._list_cache = {}  # url -> (timestamp, items)
 
     def getName(self):
         return "短剧one"
@@ -99,8 +116,8 @@ class Spider(BaseSpider):
             self.cookie = cookie
 
     # ---------- HTTP ----------
-    def _headers(self, with_cookie=False, referer=None):
-        h = {"User-Agent": self.UA,
+    def _headers(self, with_cookie=False, referer=None, ua=None):
+        h = {"User-Agent": ua or self.UA,
              "Referer": referer or (self.host + "/"),
              "Accept-Language": "zh-CN,zh;q=0.9"}
         if with_cookie and self.cookie:
@@ -108,25 +125,71 @@ class Spider(BaseSpider):
         return h
 
     def _get(self, url, with_cookie=False):
-        """Return (status, text); (0, '') on network error / CF challenge."""
-        try:
-            if self.session:
-                r = self.session.get(url, headers=self._headers(with_cookie),
-                                     timeout=20,
-                                     proxies=self.session.proxies or None)
+        """Return (status, text); (0, '') on network error / CF challenge.
+
+        失败退避重试共 3 次：网络异常、CF challenge、429、5xx 可重试，
+        重试换 UA；429 尊重 Retry-After（上限 5 秒，避免壳里等太久）。
+        404/410 等确定性状态不重试。走 requests.Session，吃 Yingxia
+        壳的系统代理与 Cloudflare 中继（urllib 会绕过，见 SupJav 教训）。
+        """
+        if not self.session:
+            return 0, ""
+        delay = 0.8
+        for attempt in range(3):
+            ua = self.UA_POOL[attempt % len(self.UA_POOL)]
+            wait = delay
+            try:
+                r = self.session.get(
+                    url, headers=self._headers(with_cookie, ua=ua),
+                    timeout=15 if attempt == 0 else 10,
+                    proxies=self.session.proxies or None)
                 text = r.text or ""
-                if self._is_challenge(text, r.status_code):
-                    return 0, ""
-                return r.status_code, text
-        except Exception:
-            pass
+                status = r.status_code
+                if self._is_challenge(text, status):
+                    status, text = 0, ""
+                elif status == 429:
+                    try:
+                        wait = min(5.0, max(delay, float(
+                            r.headers.get("Retry-After") or delay)))
+                    except Exception:
+                        wait = delay
+                    status, text = 0, ""
+                elif status >= 500:
+                    status, text = 0, ""
+                if text or status:
+                    # 成功或确定性状态（如 404）直接返回
+                    return status, text
+            except Exception:
+                pass
+            if attempt < 2:
+                time.sleep(wait)
+                delay *= 2.5
         return 0, ""
+
+    # ---------- 列表缓存 ----------
+    def _cache_get(self, key, fresh_only=False):
+        hit = self._list_cache.get(key)
+        if not hit:
+            return None
+        ts, items = hit
+        age = time.time() - ts
+        if age <= self.CACHE_TTL or (not fresh_only
+                                     and age <= self.CACHE_STALE_TTL):
+            return [dict(x) for x in items]
+        return None
+
+    def _cache_put(self, key, items):
+        if items:
+            self._list_cache[key] = (time.time(), [dict(x) for x in items])
 
     @staticmethod
     def _is_challenge(text, status):
         if re.search(r"<title>[^<]*(Just a moment|Attention Required)", text or ""):
             return True
-        return (status in (403, 503) and "challenge-platform" in (text or "")
+        low = (text or "").lower()
+        return (status in (403, 503)
+                and ("challenge-platform" in low or "cloudflare" in low
+                     or "cf-chl" in low)
                 and "drama-card" not in text
                 and "data-series-player" not in text)
 
@@ -288,10 +351,16 @@ class Spider(BaseSpider):
         return filters
 
     def _list_url(self, url):
+        fresh = self._cache_get(url, fresh_only=True)
+        if fresh is not None:
+            return fresh
         status, text = self._get(url)
-        if status >= 400 or not text:
-            return []
-        return self._parse_cards(text)
+        items = self._parse_cards(text) if text and status < 400 else []
+        if items:
+            self._cache_put(url, items)
+            return items
+        # 抓取失败/被限流：回上次成功列表，而不是空
+        return self._cache_get(url) or []
 
     def homeContent(self, filter=False):
         return {"class": self._classes(), "filters": self._filters(),
@@ -307,26 +376,47 @@ class Spider(BaseSpider):
             pg = 1
         ext = extend if isinstance(extend, dict) else {}
         tid = str(tid or "all")
+        charge = str(ext.get("charge") or "").strip()
         if tid == "updates":
-            period = ext.get("period") or "today"
+            period = str(ext.get("period") or "today").strip()
             url = self.host + "/updates"
-            if period != "today":
-                url += "?period=" + urllib.parse.quote(period)
+            params = []
+            if period and period != "today":
+                params.append("period=" + urllib.parse.quote(period))
         elif tid == "rankings":
             url = self.host + "/rankings"
+            params = []
         elif tid.startswith("tag-"):
             url = self.host + "/tag/" + urllib.parse.quote(tid[4:])
+            params = []
         else:
+            tid = "all"
             url = self.host + "/"
-        url += ("&" if "?" in url else "?") + "page=%d" % pg
-        charge = ext.get("charge") or ""
+            params = []
+        # 只带有效参数：第 1 页不带 page、收费“全部”不带空 filter，
+        # 避免站方对无参/空参返回空列表（剧场第 1 页即首页本身）
+        if pg > 1:
+            params.append("page=%d" % pg)
         if charge and (tid == "all" or tid.startswith("tag-")):
-            url += "&filter=" + urllib.parse.quote(charge)
-        status, text = self._get(url)
-        items = self._parse_cards(text) if text and status < 400 else []
-        if pg > 1 and tid in ("updates", "rankings") and items \
-                and "page=" not in text:
-            items = []
+            params.append("filter=" + urllib.parse.quote(charge))
+        if params:
+            url += "?" + "&".join(params)
+        fresh = self._cache_get(url, fresh_only=True)
+        if fresh is not None:
+            items = fresh
+        else:
+            status, text = self._get(url)
+            items = self._parse_cards(text) if text and status < 400 else []
+            if pg > 1 and tid in ("updates", "rankings") and items \
+                    and "page=" not in text:
+                items = []
+            if items:
+                self._cache_put(url, items)
+            else:
+                # 失败回上次成功列表；剧场第 1 页再尝试首页填充
+                items = self._cache_get(url) or []
+                if not items and tid == "all" and pg == 1 and not charge:
+                    items = self._list_url(self.host + "/")
         return {"list": items, "page": pg,
                 "pagecount": pg + 1 if items else pg,
                 "limit": len(items), "total": 0}
