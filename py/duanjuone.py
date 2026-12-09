@@ -20,6 +20,10 @@
 #   限流。_get 加退避重试（换 UA、429 尊重 Retry-After），列表结果会话内
 #   缓存（新鲜期 10 分钟，抓取失败回上次成功列表），剧场分类失败时尝试
 #   首页无参地址填充。播放逻辑未动。
+# 第二轮（2026-12-09 晚）：列表又空。重试加到 5 次（退避 1/2/4/7 秒）、
+#   完整浏览器头、首次请求先访问首页预热拿 cookie；ext 的 Cookie
+#   （含 cf_clearance）列表/详情抓取也带上。仍空就是 IP 被 CF 挑战，
+#   需换代理节点或在 ext 填 cf_clearance。
 
 import re
 import json
@@ -58,7 +62,13 @@ class Spider(BaseSpider):
         ("Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) "
          "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 "
          "Mobile/15E148 Safari/604.1"),
+        ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+         "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 "
+         "Safari/605.1.15"),
+        ("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 "
+         "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"),
     ]
+    RETRY_DELAYS = [1, 2, 4, 7]  # 5 次尝试之间的退避秒数
     CACHE_TTL = 600        # 列表新鲜缓存 10 分钟，期内不重复请求（防限流）
     CACHE_STALE_TTL = 3600  # 抓取失败时可用上次成功列表兜底的时长
     TAGS = [
@@ -86,6 +96,7 @@ class Spider(BaseSpider):
         self.cookie = ""
         self.session = requests.Session() if _HAS_REQUESTS else None
         self._list_cache = {}  # url -> (timestamp, items)
+        self._warmed = False   # 首页预热只做一次
 
     def getName(self):
         return "短剧one"
@@ -112,36 +123,67 @@ class Spider(BaseSpider):
                 host = "https://" + host
             self.host = host.rstrip("/")
         cookie = str(cfg.get("cookie") or cfg.get("cookies") or "").strip()
+        cf = str(cfg.get("cf_clearance") or cfg.get("cfClearance")
+                 or "").strip()
+        if cf and "cf_clearance=" not in cookie:
+            cf_pair = cf if cf.startswith("cf_clearance=") \
+                else "cf_clearance=" + cf
+            cookie = (cookie + "; " + cf_pair).strip("; ")
         if cookie:
             self.cookie = cookie
 
     # ---------- HTTP ----------
-    def _headers(self, with_cookie=False, referer=None, ua=None):
+    def _headers(self, with_cookie=None, referer=None, ua=None):
         h = {"User-Agent": ua or self.UA,
              "Referer": referer or (self.host + "/"),
-             "Accept-Language": "zh-CN,zh;q=0.9"}
-        if with_cookie and self.cookie:
+             "Accept": ("text/html,application/xhtml+xml,application/xml;"
+                        "q=0.9,image/avif,image/webp,*/*;q=0.8"),
+             "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+             "Upgrade-Insecure-Requests": "1",
+             "Sec-Fetch-Dest": "document",
+             "Sec-Fetch-Mode": "navigate",
+             "Sec-Fetch-Site": "same-origin",
+             "Sec-Fetch-User": "?1"}
+        # with_cookie=None 时只要 ext 填了 Cookie 就带上（含 cf_clearance），
+        # 列表/详情抓取也吃得到；显式 False 才不带
+        if with_cookie is not False and self.cookie:
             h["Cookie"] = self.cookie
         return h
 
-    def _get(self, url, with_cookie=False):
+    def _warmup(self):
+        """首次请求前先访问首页预热，拿站方 cookie 进 session，会话内一次。"""
+        if self._warmed or not self.session:
+            return
+        self._warmed = True
+        try:
+            self.session.get(self.host + "/",
+                             headers=self._headers(ua=self.UA),
+                             timeout=12,
+                             proxies=self.session.proxies or None)
+        except Exception:
+            pass
+
+    def _get(self, url, with_cookie=None):
         """Return (status, text); (0, '') on network error / CF challenge.
 
-        失败退避重试共 3 次：网络异常、CF challenge、429、5xx 可重试，
-        重试换 UA；429 尊重 Retry-After（上限 5 秒，避免壳里等太久）。
-        404/410 等确定性状态不重试。走 requests.Session，吃 Yingxia
-        壳的系统代理与 Cloudflare 中继（urllib 会绕过，见 SupJav 教训）。
+        失败退避重试共 5 次（间隔 1/2/4/7 秒）：网络异常、CF challenge、
+        429、5xx 可重试，重试轮换 UA；429 尊重 Retry-After（上限 10 秒）。
+        404/410 等确定性状态不重试。首次非首页请求先预热首页拿 cookie。
+        走 requests.Session，吃 Yingxia 壳的系统代理与 Cloudflare 中继
+        （urllib 会绕过，见 SupJav 教训）。
         """
         if not self.session:
             return 0, ""
-        delay = 0.8
-        for attempt in range(3):
+        if url.rstrip("/") != self.host:
+            self._warmup()
+        for attempt in range(5):
             ua = self.UA_POOL[attempt % len(self.UA_POOL)]
-            wait = delay
+            wait = self.RETRY_DELAYS[attempt] \
+                if attempt < len(self.RETRY_DELAYS) else 7
             try:
                 r = self.session.get(
                     url, headers=self._headers(with_cookie, ua=ua),
-                    timeout=15 if attempt == 0 else 10,
+                    timeout=15 if attempt == 0 else 12,
                     proxies=self.session.proxies or None)
                 text = r.text or ""
                 status = r.status_code
@@ -149,10 +191,10 @@ class Spider(BaseSpider):
                     status, text = 0, ""
                 elif status == 429:
                     try:
-                        wait = min(5.0, max(delay, float(
-                            r.headers.get("Retry-After") or delay)))
+                        wait = min(10.0, max(wait, float(
+                            r.headers.get("Retry-After") or wait)))
                     except Exception:
-                        wait = delay
+                        pass
                     status, text = 0, ""
                 elif status >= 500:
                     status, text = 0, ""
@@ -161,9 +203,8 @@ class Spider(BaseSpider):
                     return status, text
             except Exception:
                 pass
-            if attempt < 2:
+            if attempt < 4:
                 time.sleep(wait)
-                delay *= 2.5
         return 0, ""
 
     # ---------- 列表缓存 ----------
