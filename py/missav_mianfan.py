@@ -232,6 +232,23 @@ class Spider(SpiderBase):
         return vod_list
 
 
+    def _format_name(self, code, title):
+        """vod_name 统一为「番号 标题」，番号大写；无有效番号时保持原标题。"""
+        title = re.sub(r'\s+', ' ', str(title or '')).strip(' -_')
+        code = str(code or '').strip().upper()
+        # 常见番号：MIAB-201 / FC2-PPV-1234567 / HEYZO-1234 等；纯数字或长 slug 不当番号
+        if not re.match(r'^[A-Z][A-Z0-9]{1,9}(?:-[A-Z]{2,10})?-\d{2,}[A-Z]*$', code):
+            return title
+        # 标题已以该番号开头：规范化大小写与分隔符，不重复添加
+        m = re.match(rf'^{re.escape(code)}[-\s_]*', title, flags=re.I)
+        if m:
+            rest = title[m.end():].strip(' -_')
+            return f"{code} {rest}".strip()
+        # 标题以其他番号样式开头时保留原样，避免双番号
+        if re.match(r'^[A-Za-z]{2,10}-\d{2,}', title):
+            return title
+        return f"{code} {title}".strip() if title else code
+
     def _parse_cards(self, html):
         """精准视频卡片解析器，防止越界吞噬，强制清洗纯净标题"""
         vod_list = []
@@ -279,10 +296,16 @@ class Spider(SpiderBase):
             
             if not title: continue 
             
-            # 标题提纯：干掉多余标签和番号前缀
-            title = re.sub(rf'^{dvd_id}[-\s_]*', '', title, flags=re.I).strip()
-            title = re.sub(r'^[A-Za-z0-9]+-\d+[A-Za-z]*[-\s_]*', '', title).strip()
+            # 保留中文字幕/无码流出标签（移到标题后），番号保留在标题前供字幕源提取
+            labels = []
+            for lab in ("中文字幕", "无码流出"):
+                if lab in title:
+                    labels.append(lab)
             title = re.sub(r'^(?:\[?中文字幕\]?|【中文字幕】|\[?无码流出\]?|【无码流出】)\s*', '', title, flags=re.I).strip()
+            title = self._format_name(dvd_id, title)
+            for lab in labels:
+                if lab not in title:
+                    title = f"{title} [{lab}]"
             
             pic_match = re.search(r'(?:data-src|data-original|src)=["\']([^"\']+\.(?:jpg|jpeg|png|webp)[^"\']*)["\']', blob, re.I)
             if not pic_match: continue
@@ -411,10 +434,12 @@ class Spider(SpiderBase):
         title_match = re.search(r'<title>(.*?)</title>', html, re.I)
         if title_match:
             vod_name = title_match.group(1).split("|")[0].strip()
-            vod_name = re.sub(r'(?:\[?中文字幕\]?|【中文字幕】|\[?无码流出\]?|【无码流出】|无码|流出)', '', vod_name, flags=re.I).strip()
-            vod_name = re.sub(rf'^{vid}[-\s_]*', '', vod_name, flags=re.I).strip()
-            if re.match(r'^[A-Za-z0-9]+-\d+', vod_name):
-                vod_name = re.sub(r'^[A-Za-z0-9]+-\d+[A-Za-z]*[-\s_]*', '', vod_name).strip()
+            labels = [lab for lab in ("中文字幕", "无码流出") if lab in vod_name]
+            vod_name = re.sub(r'(?:\[?中文字幕\]?|【中文字幕】|\[?无码流出\]?|【无码流出】)', '', vod_name, flags=re.I).strip()
+            vod_name = self._format_name(vid, vod_name)
+            for lab in labels:
+                if lab not in vod_name:
+                    vod_name = f"{vod_name} [{lab}]"
         else:
             vod_name = vid.upper()
 
