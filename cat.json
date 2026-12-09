@@ -2645,6 +2645,24 @@
    "searchable": 1,
    "quickSearch": 1,
    "filterable": 0
+  },
+  {
+   "key": "redgifs",
+   "name": "RedGifs",
+   "type": 3,
+   "api": "./py/redgifs.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0
+  },
+  {
+   "key": "tubesafari",
+   "name": "TubeSafari",
+   "type": 3,
+   "api": "./py/tubesafari.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0
   }
  ]
 }
