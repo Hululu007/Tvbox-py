@@ -2726,6 +2726,15 @@
    "searchable": 1,
    "quickSearch": 1,
    "filterable": 0
+  },
+  {
+   "key": "ai69duanju",
+   "name": "69AI短剧",
+   "type": 3,
+   "api": "./py/ai69duanju.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1
   }
  ]
 }
