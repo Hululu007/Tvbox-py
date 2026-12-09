@@ -13,6 +13,11 @@
 # 修复 v2.1（2026-11-09，真站实跑后补修）：分类/搜索翻页改 {分类}/N/、/search/词/N/
 #   （/page/N/ 在 51 返回 410、在 911 返回 404，第 2 页起一直是空的）；详情合集
 #   多段视频全取出来做选集（之前只取第 1 个 video.url，每日大赛只剩第 1 段）。
+# 修复 v3（2026-12-09，Wilson 提供 911.py 后合并其域名池）：主域名更新为旧域名
+#   301 指向的 d1k1nd82ice0a7.cloudfront.net；_fetch 在池内域名请求失败/返回
+#   空壳页时，按同路径依次换池内其他域名重试，成功后把 site_url 切到该域名
+#   （后续分类/搜索/封面配置都走能通的域名）。池内域名 2026-12-09 逐个实测
+#   均可达（911bl16 返回 324B 空壳，靠内容校验跳过）。其余逻辑未动。
 
 import re
 import json
@@ -130,13 +135,27 @@ def _aes_cbc_decrypt_pure(key, iv, data):
     return bytes(out)
 
 class Spider(BaseSpider):
+    # 域名池（v3 合并自 Wilson 提供的 911.py，另加旧主域名及其 301 目标）：
+    # 911 域名轮换频繁，单域名死了整源就挂；_fetch 失败时换池内域名同路径重试。
+    DOMAIN_POOL = [
+        "https://d1k1nd82ice0a7.cloudfront.net",
+        "https://d3gn4v6ng8b20o.cloudfront.net",
+        "https://d10cq29fdobmmg.cloudfront.net",
+        "https://911bl.com",
+        "https://911bla.com",
+        "https://catch.belwfufv.cc",
+        "https://carry.cyepzjnb.com",
+        "https://admire.cyepzjnb.com",
+        "https://911bl16.com",
+    ]
+
     def init(self, extend=""):
         pass
 
     def __init__(self):
         super(Spider, self).__init__()
         self.site_name = "911爆料网"
-        self.site_url = "https://d3gn4v6ng8b20o.cloudfront.net"
+        self.site_url = self.DOMAIN_POOL[0]
         self.entry_path = "/"
         self.headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -146,24 +165,64 @@ class Spider(BaseSpider):
         if self.session:
             self.session.headers.update(self.headers)
 
+    def _pool_candidates(self, url):
+        # URL 属于域名池时，生成同路径的池内候选：原 URL 优先，其次当前
+        # site_url，再按池顺序其余域名。非池内 URL（如图床/JS CDN）原样返回。
+        try:
+            parsed = urllib.parse.urlparse(url)
+        except Exception:
+            return [url]
+        pool_hosts = [urllib.parse.urlparse(h).netloc for h in self.DOMAIN_POOL]
+        if parsed.netloc not in pool_hosts:
+            return [url]
+        suffix = parsed.path or "/"
+        if parsed.query:
+            suffix += "?" + parsed.query
+        ordered = [url]
+        for host in [self.site_url] + self.DOMAIN_POOL:
+            cand = host.rstrip("/") + suffix
+            if cand not in ordered:
+                ordered.append(cand)
+        return ordered
+
+    def _fetch_once(self, url, timeout):
+        if self.session:
+            r = self.session.get(url, headers=self.headers, timeout=timeout, proxies=self.session.proxies or None)
+            if r.status_code == 200:
+                return r.text
+            return ""
+        req = urllib.request.Request(url, headers=self.headers)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read()
+            for cs in ("utf-8", "gbk", "gb2312"):
+                try:
+                    return raw.decode(cs)
+                except Exception:
+                    continue
+            return raw.decode("utf-8", errors="ignore")
+
     def _fetch(self, url, timeout=15):
-        for _ in range(3):
+        candidates = self._pool_candidates(url)
+        in_pool = len(candidates) > 1
+        for i, cand in enumerate(candidates):
             try:
-                if self.session:
-                    r = self.session.get(url, headers=self.headers, timeout=timeout, proxies=self.session.proxies or None)
-                    if r.status_code == 200:
-                        return r.text
-                req = urllib.request.Request(url, headers=self.headers)
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
-                    raw = resp.read()
-                    for cs in ("utf-8", "gbk", "gb2312"):
-                        try:
-                            return raw.decode(cs)
-                        except Exception:
-                            continue
-                    return raw.decode("utf-8", errors="ignore")
+                text = self._fetch_once(cand, timeout if i == 0 else min(timeout, 8))
             except Exception:
-                time.sleep(0.5)
+                text = ""
+            if not text:
+                continue
+            if in_pool and len(text) < 1000:
+                # 池内个别域名返回几百字节空壳页（如 911bl16），视为失败换下一个
+                continue
+            if in_pool:
+                origin = "https://" + urllib.parse.urlparse(cand).netloc
+                if origin != self.site_url:
+                    # 换域名成功：后续分类/搜索/封面配置都走这个能通的域名
+                    self.site_url = origin
+                    self.headers["Referer"] = origin + "/"
+                    if self.session:
+                        self.session.headers.update(self.headers)
+            return text
         return ""
 
     def _abs(self, path):
