@@ -171,7 +171,9 @@ class Spider(Spider):
                 if not pic: pic = self._pic(tag + inner)
             if not pic: pic = self._pic(window)
             # 标题取最长的那个，封面链接里的空标题、短的“Watch”之类会被长标题盖掉
+            # 站方列表标题就是完整英文片名（实测无截断/省略号），但撇号是 &#039; 实体，要解码
             name = max(names, key=len) if names else ""
+            name = html.unescape(name).replace("\\'", "'")
             name = re.sub(r'\s+', " ", name).strip()
             if not name or len(name) < 2: continue
             if self._is_ad(href + name): continue
@@ -240,12 +242,18 @@ class Spider(Spider):
             return {"list": [{"vod_id": raw, "vod_name": "Marc Dorcel 第 %d/36 页" % pg, "vod_pic": items[0]["vod_pic"] if items else "", "vod_remarks": "每页 24 个，共 36 页", "vod_content": "点下面选集里的片名直接播。", "vod_play_from": "Marc Dorcel 第 %d 页" % pg, "vod_play_url": play_url}]}
         did = self._fix(ids[0])
         text = html.unescape(self._get(did))
+        # 完整英文片名来源：<title>/og:title 是「片名 (年份, 画质) Porn Movie online」，
+        # h1 是「片名watch online」粘连的（实测），所以优先 title 清洗，h1 只兜底并剥后缀
         name = ""
-        hm = re.search(r'<h1[^>]*>([\s\S]*?)</h1>', text)
-        if hm: name = self._txt(hm.group(1))
+        m = re.search(r'<title>([\s\S]*?)</title>', text)
+        if m:
+            name = self._txt(m.group(1))
+            name = re.sub(r'\s*\(\d{4}[^)]*\)\s*Porn Movie online\s*$', "", name)
+            name = re.sub(r'\s*Porn Movie online\s*$', "", name).strip()
         if not name:
-            m = re.search(r'<title>([\s\S]*?)</title>', text)
-            name = self._txt(m.group(1)).replace("Porn Movie online", "").strip() if m else ""
+            hm = re.search(r'<h1[^>]*>([\s\S]*?)</h1>', text)
+            if hm: name = re.sub(r'\s*watch online\s*$', "", self._txt(hm.group(1)), flags=re.I).strip()
+        name = html.unescape(name).replace("\\'", "'")
         pic = self._pic(text)
         if self._is_ad(pic): pic = ""
         content = ""
