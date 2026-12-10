@@ -47,6 +47,131 @@ _BAD_URLS = [".invalid", ".example", ".test", ".localhost", "yingxia.invalid", "
 _CAT = "/en/movies/marc_dorcel/"
 pub_urls = ["https://xmovix.net", "https://hd.xmovix.net"]
 domain_list = ["https://m.xmovix.net/", "https://xmovix.net/"]
+# 2026-12-10 新增：其他厂商丝袜系列（原 Marc Dorcel 36 页不动、不重复）
+# 数据来源：扫 xmovix stockings 标签 27 页共 644 部，与各厂商分类页取交集，剔除 Marc Dorcel 133 部
+# 只保留有丝袜片的厂商；Digital Playground / Brasileirinhas 丝袜 0 部，不建分类
+# 列表为 2026-12-10 快照嵌入，详情/播放仍实时抓站；站方新增丝袜片需重新扫一遍更新
+_STOCKINGS = {
+ 'Private': [
+  ("Amanda's Diary 4",'https://xmovix.net/en/movies/hd-720p/11137-amandas-diary-4.html','https://xmovix.net/uploads/posts/2026-11/thumbs/amandas-diary-4.webp'),
+  ('Flight Attendants Fuck Better 2','https://xmovix.net/en/movies/hd-720p/11136-flight-attendants-fuck-better-2.html','https://xmovix.net/uploads/posts/2026-11/thumbs/flight-attendants-fuck-better-2.webp'),
+  ('Two Girls Are Twice The Fun 3','https://xmovix.net/en/movies/hd-720p/10749-two-girls-are-twice-the-fun-3.html','https://xmovix.net/uploads/posts/2026-04/thumbs/two_girls_are_twice_the_fun_vol_3__2026_.webp'),
+  ('Irresistible Beauties 13','https://xmovix.net/en/movies/hd-720p/10700-irresistible-beauties-13.html','https://xmovix.net/uploads/posts/2026-04/thumbs/irresistible-beauties-13.webp'),
+  ('Swingers Resort','https://xmovix.net/en/movies/hd-720p/10643-swingers-resort.html','https://xmovix.net/uploads/posts/2026-03/thumbs/swingers-resort.webp'),
+  ('The Best by Private 294 : The Most Fucking Christmas','https://xmovix.net/en/movies/hd-720p/10524-the-best-by-private-294-the-most-fucking-christmas.html','https://xmovix.net/uploads/posts/2026-01/thumbs/the-most-fxxxing-christmas.webp'),
+  ('Private Movies 6: The 5 Keys Of Pleasure','https://xmovix.net/en/movies/s-perevodom/575-private-movies-6-the-5-keys-of-pleasure-2003.html','https://xmovix.net/uploads/posts/2020-04/1586078295_73ce3dc9ba.webp'),
+  ('Barbecue Orgy','https://xmovix.net/en/movies/hd-720p/10333-barbecue-orgy.html','https://xmovix.net/uploads/posts/2025-10/thumbs/barbecue-orgy.webp'),
+  ('Anal Lovers 13','https://xmovix.net/en/movies/hd-1080p/10304-anal-lovers-13.html','https://xmovix.net/uploads/posts/2025-10/thumbs/anal-lovers-13.webp'),
+  ('Two Girls Are Twice The Fun 2','https://xmovix.net/en/movies/hd-720p/10085-two-girls-are-twice-the-fun-2.html','https://xmovix.net/uploads/posts/2025-07/thumbs/two_girls_are_twice_the_fun_2.webp'),
+  ('The Best Of Venera Maxima','https://xmovix.net/en/movies/hd-720p/9971-the-best-of-venera-maxima.html','https://xmovix.net/uploads/posts/2025-05/thumbs/the-best-of-venera-maxima.webp'),
+  ('Private 60th Anniversary: 2016','https://xmovix.net/en/movies/hd-1080p/9932-private-60th-anniversary-2016.html','https://xmovix.net/uploads/posts/2025-05/thumbs/private-60th-anniversary.webp'),
+  ('Irresistible Beauties 8','https://xmovix.net/en/movies/hd-720p/9901-irresistible-beauties-8.html','https://xmovix.net/uploads/posts/2025-05/thumbs/irresistible-beauties-8.webp'),
+  ('Anal Lovers 9','https://xmovix.net/en/movies/hd-720p/9899-anal-lovers-9.html','https://xmovix.net/uploads/posts/2025-05/thumbs/anal-lovers-9.webp'),
+  ('MILFs That Love Double Penetrations','https://xmovix.net/en/movies/hd-720p/9778-milfs-that-love-double-penetrations.html','https://xmovix.net/uploads/posts/2025-04/thumbs/milfs-that-love-double-penetrations.webp'),
+  ('MILFs At Work: Real Estate Agents','https://xmovix.net/en/movies/hd-720p/9648-milfs-at-work-real-estate-agents.html','https://xmovix.net/uploads/posts/2025-02/thumbs/milfs-at-work-real-estate-agents.webp'),
+  ('Anal Lovers 8','https://xmovix.net/en/movies/hd-1080p/9646-anal-lovers-8.html','https://xmovix.net/uploads/posts/2025-02/thumbs/anal-lovers-8.webp'),
+  ('An Orgy to Save my Marriage','https://xmovix.net/en/movies/hd-1080p/9492-an-orgy-to-save-my-marriage.html','https://xmovix.net/uploads/posts/2025-01/thumbs/an-orgy-to-save-my-marriage.webp'),
+  ('Irresistible Beauties 7','https://xmovix.net/en/movies/hd-720p/9374-irresistible-beauties-7.html','https://xmovix.net/uploads/posts/2025-01/thumbs/irresistible-beauties-7.webp'),
+  ('Irresistible Beauties 6','https://xmovix.net/en/movies/hd-720p/9260-irresistible-beauties-6.html','https://xmovix.net/uploads/posts/2024-12/thumbs/irresistible-beauties-6.webp'),
+  ('My Crazy British Academy','https://xmovix.net/en/movies/hd-1080p/8969-my-crazy-british-academy.html','https://xmovix.net/uploads/posts/2024-09/thumbs/my-crazy-british-academy.webp'),
+  ('Anal Threesomes 4','https://xmovix.net/en/movies/hd-720p/8820-anal-threesomes-4.html','https://xmovix.net/uploads/posts/2024-08/thumbs/anal-threesomes-4.webp'),
+  ('Anal Threesomes 5','https://xmovix.net/en/movies/hd-720p/8662-anal-threesomes-5.html','https://xmovix.net/uploads/posts/2024-07/thumbs/anal-threesomes-5.webp'),
+  ('Anal Lovers 5','https://xmovix.net/en/movies/hd-720p/8439-anal-lovers-5.html','https://xmovix.net/uploads/posts/2024-06/thumbs/anal-lovers-5.webp'),
+  ('Private Reality 10: The Ladder Of Love','https://xmovix.net/en/movies/hd-1080p/8354-private-reality-10-the-ladder-of-love.html','https://xmovix.net/uploads/posts/2024-05/thumbs/the-ladder-of-love.webp'),
+  ('Private Movies 17: A Taste Of Pleasure','https://xmovix.net/en/movies/hd-1080p/8314-private-movies-17-a-taste-of-pleasure.html','https://xmovix.net/uploads/posts/2024-04/thumbs/private-movies-17-a-taste-of-pleasure.webp'),
+  ('Private Xtreme 9: Wet Young Bitches','https://xmovix.net/en/movies/hd-1080p/8085-private-xtreme-9-wet-young-bitches.html','https://xmovix.net/uploads/posts/2024-03/thumbs/private-xtreme-9-wet-young-bitches.webp'),
+  ('Hot Dancers Are Back','https://xmovix.net/en/movies/hd-720p/8076-hot-dancers-are-back.html','https://xmovix.net/uploads/posts/2024-03/thumbs/hot-dancers-are-back.webp'),
+  ('Porn Influencers 6','https://xmovix.net/en/movies/hd-720p/7994-porn-influencers-6.html','https://xmovix.net/uploads/posts/2024-03/thumbs/porn-influencers-6.webp'),
+  ('Porn Influencers 5','https://xmovix.net/en/movies/hd-720p/7805-porn-influencers-5.html','https://xmovix.net/uploads/posts/2024-01/thumbs/porn-influencers-5.webp'),
+  ('Porn Influencers 4','https://xmovix.net/en/movies/hd-720p/7637-porn-influencers-4.html','https://xmovix.net/uploads/posts/2023-12/thumbs/porn-influencers-4.webp'),
+  ('Private Specials: Anal Lovers','https://xmovix.net/en/movies/hd-1080p/7599-private-specials-anal-lovers.html','https://xmovix.net/uploads/posts/2023-11/thumbs/anal-lovers.webp'),
+  ('Porn Influencers 3','https://xmovix.net/en/movies/hd-720p/7586-porn-influencers-3.html','https://xmovix.net/uploads/posts/2023-11/thumbs/porn-influencers-3.webp'),
+  ('Horny Maids','https://xmovix.net/en/movies/hd-720p/7510-horny-maids.html','https://xmovix.net/uploads/posts/2023-11/thumbs/horny_maids.webp'),
+  ('Modern Dating','https://xmovix.net/en/movies/hd-1080p/7187-modern-dating.html','https://xmovix.net/uploads/posts/2023-09/thumbs/24892-dvdasc.webp'),
+  ('Hairy Pussy 8','https://xmovix.net/en/movies/hd-720p/7007-hairy-pussy-8.html','https://xmovix.net/uploads/posts/2023-08/thumbs/hairy-pussy-8.webp'),
+  ('The Best Of Sienna Day','https://xmovix.net/en/movies/hd-1080p/6978-the-best-of-sienna-day.html','https://xmovix.net/uploads/posts/2023-07/thumbs/the-best-of-sienna-day.webp'),
+  ('How To Fuck A MILF','https://xmovix.net/en/movies/hd-720p/6976-how-to-fuck-a-milf.html','https://xmovix.net/uploads/posts/2023-07/thumbs/how-to-fuck-a-milf.webp'),
+  ('Porn Influencers','https://xmovix.net/en/movies/hd-720p/6931-porn-influencers.html','https://xmovix.net/uploads/posts/2023-07/thumbs/porn-influencers.webp'),
+  ('Private Gold 196: Trick or Treat','https://xmovix.net/en/movies/hd-1080p/6854-private-gold-196-trick-or-treat.html','https://xmovix.net/uploads/posts/2023-07/thumbs/private-gold-196_-trick-or-treat.webp'),
+  ('Intimacy & Passion 3','https://xmovix.net/en/movies/hd-1080p/6835-intimacy-passion-3.html','https://xmovix.net/uploads/posts/2023-06/thumbs/24857-dvdasc.webp'),
+  ("A Girls' Night Out In London",'https://xmovix.net/en/movies/private/2306-a-girls-night-out-in-london-2020.html','https://xmovix.net/uploads/posts/2020-03/1583998761_23606-dvdasc.webp'),
+  ('What Happens in the Office...','https://xmovix.net/en/movies/hd-1080p/6661-what-happens-in-the-office.html','https://xmovix.net/uploads/posts/2023-05/thumbs/24808-dvdasc.webp'),
+  ('Anal Threesomes','https://xmovix.net/en/movies/hd-1080p/6591-anal-threesomes.html','https://xmovix.net/uploads/posts/2023-04/thumbs/anal-threesomes.webp'),
+  ('Exchange Students with Benefits','https://xmovix.net/en/movies/hd-720p/3134-exchange-students-with-benefits-2021.html','https://xmovix.net/uploads/posts/2021-06/thumbs/1623510462_exchange-students-with-benefits.webp'),
+  ('Kick Ass Kitchen 2','https://xmovix.net/en/movies/hd-1080p/6489-kick-ass-kitchen-2.html','https://xmovix.net/uploads/posts/2023-04/thumbs/kick-ass-kitchen-2.webp'),
+  ('The Best of Shona River','https://xmovix.net/en/movies/hd-720p/6452-the-best-of-shona-river.html','https://xmovix.net/uploads/posts/2023-03/thumbs/the-best-of-shona-river.webp'),
+  ('Private Penthouse 12: Without Limits 2','https://xmovix.net/en/movies/s-perevodom/272-private-penthouse-12-without-limits-2-2001.html','https://xmovix.net/uploads/posts/2019-04/1555847012_1545465812_2d718745ee69ac721f71afb55090bfe1.webp'),
+  ('Private Penthouse 10: Without Limits','https://xmovix.net/en/movies/s-perevodom/271-private-penthouse-10-without-limits-2001.html','https://xmovix.net/uploads/posts/2019-04/1555846787_1545465619_2d718745ee69ac721f71afb55090bfe1.webp'),
+  ('Private Gold 68: Millionaire 2','https://xmovix.net/en/movies/s-perevodom/457-private-gold-68-millionaire-2-2004.html','https://xmovix.net/uploads/posts/2020-03/1584294073_12467045.webp'),
+  ('Private Gold 64: Cleopatra 2','https://xmovix.net/en/movies/s-perevodom/37-private-gold-64-cleopatra-2-2003.html','https://xmovix.net/uploads/posts/2019-04/1555623703_1525146305_51bec0f180a6b.webp'),
+  ('Private Gold 61: Cleopatra','https://xmovix.net/en/movies/s-perevodom/36-private-gold-61-cleopatra-2003.html','https://xmovix.net/uploads/posts/2019-04/1555623459_1525149480_51bec0f180a6b.webp'),
+  ('Private Black Label 25: Love is in the Web','https://xmovix.net/en/movies/s-perevodom/755-private-black-label-25-love-is-in-the-web-2002.html','https://xmovix.net/uploads/posts/2019-05/1557860662_1475132259_11.webp'),
+  ('Private Black Label 24: D.N.A.','https://xmovix.net/en/movies/s-perevodom/152-private-black-label-24-dna-2002.html','https://xmovix.net/uploads/posts/2019-04/1555687109_1522938121_0_jpg_1072b4dcac066bf72e99b52ed0216416.webp'),
+  ('Private Black Label 22: Intrigue and Pleasure','https://xmovix.net/en/movies/s-perevodom/367-private-black-label-22-intrigue-and-pleasure-2001.html','https://xmovix.net/uploads/posts/2019-04/1555959741_intrigue-and-pleasure.webp'),
+  ('Private Black Label 21: Lust Tango In Paris','https://xmovix.net/en/movies/s-perevodom/269-private-black-label-21-lust-tango-in-paris-2011.html','https://xmovix.net/uploads/posts/2019-04/1555837211_ebe4918eada6633.webp'),
+  ('Private Gold 159: High Class Pussy','https://xmovix.net/en/movies/hd-1080p/1109-private-gold-159-high-class-pussy-2013.html','https://xmovix.net/uploads/posts/2019-06/1561141588_151530887.webp'),
+  ('Pirate Video DeLuxe 2: Victoria Blue','https://xmovix.net/en/movies/private/4518-pirate-video-deluxe-2-victoria-blue.html','https://xmovix.net/uploads/posts/2022-04/thumbs/private-pirate-video-deluxe-2.webp'),
+  ('Lady Of The Rings 2','https://xmovix.net/en/movies/s-perevodom/1299-lady-of-the-rings-2-2005.html','https://xmovix.net/uploads/posts/2019-08/1566767288_f4108de38e.webp'),
+  ('Fuck Breakfast','https://xmovix.net/en/movies/hd-1080p/2641-fuck-breakfast-2020.html','https://xmovix.net/uploads/posts/2020-09/1599225493_5b43b2.webp'),
+  ('Private Movies 7: Fallen Angel','https://xmovix.net/en/movies/s-perevodom/43-private-movies-7-fallen-angel.html','https://xmovix.net/uploads/posts/2019-04/1555625502_1522211866_51bec0f180a6b.webp'),
+  ('Private Specials 181 : Anal Loving Lingerie Models','https://xmovix.net/en/movies/913-private-specials-181-anal-loving-lingerie-models-2018.html','https://xmovix.net/uploads/posts/2019-05/1558274453_152724543.webp'),
+  ('Private Specials 132: Teens in Stockings','https://xmovix.net/en/movies/hd-1080p/1617-private-specials-132-teens-in-stockings-2016.html','https://xmovix.net/uploads/posts/2019-10/1572392473_private-specials-132-teens-in-stockings.webp'),
+  ('Private Specials 207 : Elegant, Young and Anal Loving','https://xmovix.net/en/movies/hd-1080p/914-private-specials-207-elegant-young-and-anal-loving-2018.html','https://xmovix.net/uploads/posts/2019-05/1558274760_8927a.webp'),
+  ('Private Movies 19: Fuck Your Neighbour','https://xmovix.net/en/movies/148-private-movies-19-fuck-your-neighbour-2005.html','https://xmovix.net/uploads/posts/2019-04/1555686043_1545535015_2d718745ee69ac721f71afb55090bfe1.webp'),
+ ],
+ 'Wicked Pictures': [
+  ('Fire And Ice: Caught In The Act','https://xmovix.net/en/movies/hd-1080p/9713-fire-and-ice-caught-in-the-act.html','https://xmovix.net/uploads/posts/2025-03/thumbs/fire-and-ice-caught-in-the-act-1995.webp'),
+  ('The 66th Day','https://xmovix.net/en/movies/hd-720p/8706-the-66th-day.html','https://xmovix.net/uploads/posts/2024-07/thumbs/the-66th-day.webp'),
+  ("Big Ol'Tiddies",'https://xmovix.net/en/movies/hd-720p/8018-big-oltiddies.html','https://xmovix.net/uploads/posts/2024-03/thumbs/big-oltiddies.webp'),
+  ('Timeless','https://xmovix.net/en/movies/hd-720p/7937-timeless.html','https://xmovix.net/uploads/posts/2024-02/thumbs/timeless.webp'),
+  ('Just The Tip','https://xmovix.net/en/movies/hd-720p/7587-just-the-tip.html','https://xmovix.net/uploads/posts/2023-11/thumbs/just-the-tip.webp'),
+  ('Privilege 2','https://xmovix.net/en/movies/hd-720p/7239-privilege-2.html','https://xmovix.net/uploads/posts/2023-09/thumbs/privilege-2.webp'),
+  ('Privilege','https://xmovix.net/en/movies/hd-720p/6612-privilege.html','https://xmovix.net/uploads/posts/2023-04/thumbs/privilege_l.webp'),
+  ('Secret Admirer','https://xmovix.net/en/movies/wicked-pictures/2588-secret-admirer-2011.html','https://xmovix.net/uploads/posts/2020-07/1595227052_c0369f39fe.webp'),
+  ("Axel Braun\\'s Nylon 2",'https://xmovix.net/en/movies/955-axel-brauns-nylon-2.html','https://xmovix.net/uploads/posts/2019-05/1558513046_154504991.webp'),
+  ("Axel Braun's Nylon 3",'https://xmovix.net/en/movies/1148-axel-brauns-nylon-3.html','https://xmovix.net/uploads/posts/2019-07/1564255765_8dd03565.webp'),
+  ('2040','https://xmovix.net/en/movies/s-perevodom/1378-2040.html','https://xmovix.net/uploads/posts/2019-09/1568457293_2040.webp'),
+  ("Axel Braun\\'s Nylon",'https://xmovix.net/en/movies/hd-720p/560-axel-brauns-nylon.html','https://xmovix.net/uploads/posts/2019-05/1557174330_axel-brauns-nylon.webp'),
+  ('He Loves Me In Collars And Cuffs 2','https://xmovix.net/en/movies/hd-720p/1689-he-loves-me-in-collars-and-cuffs-2.html','https://xmovix.net/uploads/posts/2019-11/1573466417_he-loves-me-in-collars-and-cuffs.webp'),
+  ('Anal Hose And Stockings','https://xmovix.net/en/movies/wicked-pictures/13-anal-hose-and-stockings.html','https://xmovix.net/uploads/posts/2019-04/1555616904_anal-hose-and-stockings.webp'),
+ ],
+ 'New Sensations': [
+  ('Secretaries In Heat 5','https://xmovix.net/en/movies/hd-720p/11196-secretaries-in-heat-5.html','https://xmovix.net/uploads/posts/2026-11/thumbs/secretaries-in-heat-5.webp'),
+  ('Adventures Of A Hotwife 4','https://xmovix.net/en/movies/hd-720p/9543-adventures-of-a-hotwife-4.html','https://xmovix.net/uploads/posts/2025-01/thumbs/adventures-of-a-hotwife-4.webp'),
+  ('My Sexy Secretary','https://xmovix.net/en/movies/hd-720p/9479-my-sexy-secretary.html','https://xmovix.net/uploads/posts/2025-01/thumbs/my-sexy-secretary.webp'),
+  ('He Fucked My Wife And I Liked It','https://xmovix.net/en/movies/hd-720p/9334-he-fucked-my-wife-and-i-liked-it.html','https://xmovix.net/uploads/posts/2024-12/thumbs/he-fucked-my-wife-and-i-liked-it.webp'),
+  ('Adventures Of A Hotwife','https://xmovix.net/en/movies/hd-720p/7194-adventures-of-a-hotwife.html','https://xmovix.net/uploads/posts/2023-09/thumbs/adventures-of-a-hotwife.webp'),
+  ('My Sexy Hotwife','https://xmovix.net/en/movies/hd-720p/6523-my-sexy-hotwife.html','https://xmovix.net/uploads/posts/2023-04/thumbs/my-sexy-hotwife.webp'),
+  ('When The Husband Likes To Watch','https://xmovix.net/en/movies/hd-720p/6448-when-the-husband-likes-to-watch.html','https://xmovix.net/uploads/posts/2023-03/thumbs/when-the-husband-likes-to-watch.webp'),
+ ],
+ 'Daring': [
+  ('Portland Manor','https://xmovix.net/en/movies/hd-720p/11118-portland-manor.html','https://xmovix.net/uploads/posts/2026-10/thumbs/portland-manor.webp'),
+  ('The Velvet Lounge','https://xmovix.net/en/movies/hd-1080p/8633-the-velvet-lounge.html','https://xmovix.net/uploads/posts/2024-07/thumbs/the-velvet-lounge.webp'),
+  ('MILF Affairs','https://xmovix.net/en/movies/hd-1080p/8632-milf-affairs.html','https://xmovix.net/uploads/posts/2024-07/thumbs/milf-affairs.webp'),
+  ('MILF Mayhem','https://xmovix.net/en/movies/hd-720p/7114-milf-mayhem.html','https://xmovix.net/uploads/posts/2023-08/thumbs/milf-mayhem.webp'),
+  ('Sex Trap','https://xmovix.net/en/movies/s-perevodom/322-sex-trap-2008.html','https://xmovix.net/uploads/posts/2019-04/1555868171_1547651809_1.webp'),
+  ('Stocking Seduction','https://xmovix.net/en/movies/daring/1426-stocking-seduction-2016.html','https://xmovix.net/uploads/posts/2019-09/1569770919_stocking-seduction.webp'),
+ ],
+ 'Hustler': [
+  ('Swinger House','https://xmovix.net/en/movies/hd-720p/10778-swinger-house.html','https://xmovix.net/uploads/posts/2026-05/thumbs/swinger_house.webp'),
+  ('Meat for Married Chicks Who Cheat','https://xmovix.net/en/movies/hd-720p/10331-meat-for-married-chicks-who-cheat.html','https://xmovix.net/uploads/posts/2025-10/thumbs/jeux-de-femmes-mariees-infideles.webp'),
+  ('At The Back Of The Shop','https://xmovix.net/en/movies/hd-1080p/10265-at-the-back-of-the-shop.html','https://xmovix.net/uploads/posts/2025-10/thumbs/le-garage-des-coquines.webp'),
+  ('MILFS Fantasy','https://xmovix.net/en/movies/hd-1080p/9341-milfs-fantasy.html','https://xmovix.net/uploads/posts/2024-12/thumbs/milfs-fantasy.webp'),
+  ('French Orgy Club','https://xmovix.net/en/movies/hd-1080p/8948-french-orgy-club.html','https://xmovix.net/uploads/posts/2024-09/thumbs/french-orgy-club.webp'),
+ ],
+ 'Mario Salieri': [
+  ('Racconti di natale','https://xmovix.net/en/movies/vintage/2074-racconti-di-natale-1995.html','https://xmovix.net/uploads/posts/2020-02/1580685413_echanges.webp'),
+  ('Diavolo Rosa','https://xmovix.net/en/movies/hd-1080p/10076-diavolo-rosa.html','https://xmovix.net/uploads/posts/2025-07/thumbs/diavolo-rosa.webp'),
+  ('Masturbazione 2','https://xmovix.net/en/movies/hd-1080p/8267-masturbazione-2.html','https://xmovix.net/uploads/posts/2024-04/thumbs/masturbazione-2.webp'),
+  ('El Amor de Gabriela','https://xmovix.net/en/movies/vintage/798-el-amor-de-gabriela-1992.html','https://xmovix.net/uploads/posts/2019-05/1558118232_797e02004adcbf483e711b876900857a.webp'),
+  ('Hotdorix','https://xmovix.net/en/movies/hd-720p/1337-hotdorix-1999.html','https://xmovix.net/uploads/posts/2019-08/1567179184_6127437.webp'),
+ ],
+ 'Pure Taboo': [
+  ('A Score To Settle','https://xmovix.net/en/movies/hd-1080p/8113-a-score-to-settle.html','https://xmovix.net/uploads/posts/2024-03/thumbs/a-score-to-settle.webp'),
+  ('The Big Game: A Charly Summer Story','https://xmovix.net/en/movies/hd-1080p/4908-the-big-game-a-charly-summer-story.html','https://xmovix.net/uploads/posts/2024-02/thumbs/the-big-game-a-charly-summer-story.webp'),
+ ],
+}
+
 
 class Spider(Spider):
     def getName(self): return "Marc Dorcel"
@@ -60,7 +185,7 @@ class Spider(Spider):
         self.mheaders = {"User-Agent": "Linux; Android 12; Pixel 3 XL) AppleWebKit/537.36 Chrome/98.0.4758.101 Mobile Safari/537.36"}
         # 直接分成 36 个分类，一页一个分类：点“第 20 页”就进第 20 页的 24 部，
         # 不再在列表里加“下一页”假条目（那条目没有真预览图，App 也不认）
-        self.fallback = [{"type_id": _CAT, "type_name": "Marc Dorcel 第1页"}] + [{"type_id": _CAT + "page/%d/" % n, "type_name": "Marc Dorcel 第%d页" % n} for n in range(2, 37)]
+        self.fallback = [{"type_id": _CAT, "type_name": "Marc Dorcel 第1页"}] + [{"type_id": _CAT + "page/%d/" % n, "type_name": "Marc Dorcel 第%d页" % n} for n in range(2, 37)] + [{"type_id": "stockings:" + s, "type_name": "丝袜·" + s} for s in _STOCKINGS]
         self._apply_extend(extend)
     def _apply_extend(self, extend):
         # extend 里传 cookie=cf_clearance=xxx; _cfuvid=yyy，或直接传 cf_clearance=xxx
@@ -218,6 +343,12 @@ class Spider(Spider):
     def homeVideoContent(self):
         return {"list": self._videos(self._cat_text(1))}
     def categoryContent(self, cid, pg, filter, ext):
+        if str(cid or "").startswith("stockings:"):
+            studio = str(cid).split(":", 1)[1]
+            films = _STOCKINGS.get(studio, [])
+            pg = int(pg or 1)
+            items = [{"vod_id": u, "vod_name": n, "vod_pic": p, "vod_remarks": studio + " 丝袜"} for n, u, p in films[(pg - 1) * 24:pg * 24]]
+            return {"page": pg, "pagecount": (len(films) + 23) // 24, "limit": 24, "total": len(films), "list": items}
         # 分类就是页码：cid 是 /en/movies/marc_dorcel/ 就是第 1 页，
         # /en/movies/marc_dorcel/page/20/ 就是第 20 页；pg 参数也认，cid 优先
         pg = int(pg or 1)
@@ -272,15 +403,15 @@ class Spider(Spider):
         actor = " ".join(dict.fromkeys([html.unescape(x).strip() for x in re.findall(r'/watch/name/[^"\']+["\'][^>]*>([^<]+)</a>', text)]))
         tags = " ".join(dict.fromkeys([html.unescape(x).strip() for x in re.findall(r'/tags/[^"\']+["\'][^>]*>([^<]+)</a>', text)]))
         remarks = " ".join([x for x in [year, area, dur, "Full HD" if "1080" in text or "Full HD" in text else "HD" if "720" in text else ""] if x])
-        return {"list": [{"vod_id": did, "vod_name": name, "vod_pic": pic, "vod_director": director, "vod_actor": actor, "vod_remarks": remarks, "vod_year": year, "vod_area": area, "vod_tag": tags, "vod_content": content or name, "vod_play_from": "Marc Dorcel", "vod_play_url": "#".join(["%s$%s" % (p, did) for p in _PLAYER_ORDER])}]}
+        return {"list": [{"vod_id": did, "vod_name": name, "vod_pic": pic, "vod_director": director, "vod_actor": actor, "vod_remarks": remarks, "vod_year": year, "vod_area": area, "vod_tag": tags, "vod_content": content or name, "vod_play_from": next((s + " 丝袜" for s, films in _STOCKINGS.items() for n, u, pic2 in films if u == did), "Marc Dorcel"), "vod_play_url": "#".join(["%s$%s" % (p, did) for p in _PLAYER_ORDER])}]}
     def searchContentPage(self, key, quick, pg):
         pg = int(pg or 1)
         # 站搜 POST 到 m 站根目录会被 302 到桌面站，参数丢了就只剩首页；直接 POST 到桌面站的搜索地址
         base = self.host.replace("://m.", "://")
         url = base.rstrip("/") + "/index.php?do=search&subaction=search"
         text = self._post(url, {"do": "search", "subaction": "search", "story": key, "search_start": pg - 1, "result_from": (pg - 1) * 24 + 1})
-        # 只保留 Marc Dorcel 的：详情页里出现 Marc Dorcel 的才留
-        out = []
+        # 先查嵌入的其他厂商丝袜片，再查站搜并只保留 Marc Dorcel 的
+        out = [{"vod_id": u, "vod_name": n, "vod_pic": p, "vod_remarks": s + " 丝袜"} for s, films in _STOCKINGS.items() for n, u, p in films if str(key).lower() in n.lower()]
         for item in self._videos(text):
             if "Marc Dorcel" in self._get(item["vod_id"]):
                 out.append(item)
