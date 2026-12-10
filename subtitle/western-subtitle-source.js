@@ -20,16 +20,33 @@ return t;
 }
 function wordsOf(s) {
 return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-.split(/[^a-z0-9]+/).filter(w => w.length > 1 &&!/^(the|a|an|of|and|to|in|on|xxx)$/.test(w));
+.split(/[^a-z0-9]+/).filter(w => w.length > 1 &&!/^(the|a|an|of|and|to|in|on|my|xxx)$/.test(w))
+.map(w => /^(wives|wifes)$/.test(w)? 'wife': w.length > 4 && w.endsWith('s')? w.slice(0, -1): w);
+}
+// 副标题词（冒号后）权重翻倍：同系列片只差副标题，Unleashed/Nights 这种区分词必须压过系列名
+function titleInfo(title) {
+const sub = title.includes(':')? title.split(':').slice(1).join(':'): '';
+return { words: wordsOf(title), subWords: new Set(wordsOf(sub))};
 }
 // 相关性：片名词在候选名里命中比例。欧美字幕站模糊搜索噪声大（如搜 Luxure 出一堆同名老片），
 // 命中太低的直接丢，宁缺毋滥；标题里带真实片名，用户能自己判断是不是同一部。
-function relevance(titleWords, candName) {
-if (!titleWords.length) return 0;
+function relevance(info, candName) {
+if (!info.words.length) return 0;
 const cand = new Set(wordsOf(candName));
-let hit = 0;
-for (const w of titleWords) if (cand.has(w)) hit++;
-return hit / titleWords.length;
+let hit = 0, total = 0;
+for (const w of info.words) {
+const weight = info.subWords.has(w)? 2: 1;
+total += weight;
+if (cand.has(w)) hit += weight;
+}
+return hit / total;
+}
+// 精确匹配：副标题区分词全命中（如 Unleashed 在候选名里），同系列其他片不算
+function isExact(info, candName) {
+if (relevance(info, candName) >= 0.99) return true;
+if (!info.subWords.size) return false;
+const cand = new Set(wordsOf(candName));
+return [...info.subWords].every(w => cand.has(w));
 }
 function langRank(lang) {
 return lang === 'zh-Hans'? 0: lang === 'zh-Hant'? 1: lang === 'en'? 2: lang === 'fr'? 3: 4;
@@ -49,7 +66,7 @@ return Promise.race([promise, new Promise(done => setTimeout(() => done([]), ms)
 
 // AVSubtitles：欧美片中字主力。整名搜噪声大，改搜冒号前系列名/首词，再按标题相关性筛，
 // 进影片页取 zh/en/fr 字幕行。下载 zip 免登录（resolve 时建会话自己解压）。
-async function searchAvsub(title, titleWords) {
+async function searchAvsub(title, info) {
 const series = title.split(':')[0].trim();
 const query = series.length >= 3? series: title;
 const r = await $http.get('https://www.avsubtitles.com/search_results.php', { query: { search: query}, headers: { 'User-Agent': UA}});
@@ -62,8 +79,8 @@ while ((m = link.exec(r.text))) {
 const name = unescapeHtml(m[2]).trim();
 if (seen.has(m[1]) || /^(details|reviews)$/i.test(name)) continue;
 seen.add(m[1]);
-const rel = relevance(titleWords, name);
-if (rel > 0.5) movies.push({ path: m[1], name, rel});
+const rel = relevance(info, name);
+if (isExact(info, name)) movies.push({ path: m[1], name, rel, exact: true});
 }
 movies.sort((a, b) => b.rel - a.rel);
 const out = [];
@@ -78,7 +95,7 @@ const language = mm[2] === 'zh'? 'zh-Hans': mm[2];
 perLang[language] = (perLang[language] || 0) + 1;
 if (perLang[language] > 1) continue; // 每片每语言只留 1 条，免得同片重复刷屏
 out.push({
-id: 'avsub:' + mm[3], rel: movie.rel,
+id: 'avsub:' + mm[3], rel: movie.rel, exact: movie.exact,
 title: `[AVSubtitles] ${movie.name} ${mm[2] === 'zh'? '中文': mm[2] === 'en'? 'English': 'Français'}`,
 language, format: 'srt', downloads: zhBoost(language),
 token: JSON.stringify({ src: 'avsub', path: mm[1]}),
@@ -89,21 +106,22 @@ return out;
 }
 
 // 迅雷字幕库：按英文片名查，文件名相关性过滤（它模糊匹配会返回同系列其他部，标题里带真实文件名）
-async function searchXunlei(title, titleWords) {
+async function searchXunlei(title, info) {
 const r = await $http.get('https://api-shoulei-ssl.xunlei.com/oracle/subtitle',
 { query: { name: title}, headers: { 'User-Agent': UA}, timeout: 4000});
 if (!r.ok) return [];
 const data = r.json()?.data || [];
 const seen = new Set();
 return data
-.filter(x => x.url && relevance(titleWords, x.name) >= 0.6)
+.filter(x => x.url && isExact(info, x.name))
 .filter(x =>!seen.has((x.name || '').toLowerCase()) && seen.add((x.name || '').toLowerCase()))
+.sort((a, b) => relevance(info, b.name) - relevance(info, a.name))
 .slice(0, 4)
 .map(x => {
 const langs = (x.languages || []).join('/');
 const language = /简/.test(langs)? 'zh-Hans': /繁/.test(langs)? 'zh-Hant': /英/.test(langs)? 'en': 'zh-Hans';
 return {
-id: 'xunlei:' + (x.gcid || x.url), rel: relevance(titleWords, x.name),
+id: 'xunlei:' + (x.gcid || x.url), rel: relevance(info, x.name), exact: isExact(info, x.name),
 title: `[迅雷] ${x.name || title} ${langs}`,
 language, format: (x.ext || 'srt').toLowerCase(), downloads: zhBoost(language),
 token: JSON.stringify({ src: 'xunlei', url: x.url, name: x.name || 'subtitle.srt'}),
@@ -121,24 +139,25 @@ function subcatLinks(html) {
 const links = [...String(html || '').matchAll(/href="([^"]+\.srt)"/g)].map(x => unescapeHtml(x[1]));
 return [...new Set(links)].sort((a, b) => subcatLinkRank(a) - subcatLinkRank(b)).slice(0, 6);
 }
-async function searchSubcat(title, titleWords) {
+async function searchSubcat(title, info) {
 const r = await $http.get('https://www.subtitlecat.com/', { query: { search: title.toLowerCase()}, headers: { 'User-Agent': UA}});
 if (!r.ok) return [];
 const entries = [];
 const seen = new Set();
 const link = /href="(subs\/\d+\/[^"]+\.html)"/g;
 let m;
-while ((m = link.exec(r.text)) && entries.length < 6) {
+while ((m = link.exec(r.text)) && entries.length < 12) {
 const path = unescapeHtml(m[1]);
 if (seen.has(path)) continue;
 seen.add(path);
 let name = path.split('/').pop().replace(/\.html$/, '');
 try { name = decodeURIComponent(name);} catch {}
-const rel = relevance(titleWords, name);
-if (rel < 0.6) continue;
-entries.push({ path, name, rel});
+const rel = relevance(info, name);
+if (!isExact(info, name)) continue;
+entries.push({ path, name, rel, exact: isExact(info, name)});
 }
-const checked = await Promise.all(entries.map(async e => {
+entries.sort((a, b) => (b.exact - a.exact) || b.rel - a.rel);
+const checked = await Promise.all(entries.slice(0, 6).map(async e => {
 try {
 let detailPath = e.path; try { detailPath = decodeURIComponent(e.path);} catch {}
 const page = await $http.get(encodeURI('https://www.subtitlecat.com/' + detailPath), { headers: { 'User-Agent': UA}});
@@ -160,7 +179,7 @@ const language = /-zh-CN\.srt$/i.test(best)? 'zh-Hans': /-zh-TW\.srt$/i.test(bes
 : /-en\.srt$/i.test(best)? 'en': /-fr\.srt$/i.test(best)? 'fr': '';
 const label = language === 'zh-Hans'? ' 中文': language === 'zh-Hant'? ' 繁體': language === 'en'? ' English': language === 'fr'? ' Français': '';
 return {
-id: 'subcat:' + e.path, rel: e.rel, title: `[SubtitleCat] ${e.name}${label}`, language, format: 'srt',
+id: 'subcat:' + e.path, rel: e.rel, exact: e.exact, title: `[SubtitleCat] ${e.name}${label}`, language, format: 'srt',
 downloads: zhBoost(language),
 token: JSON.stringify({ src: 'subcat', path: e.path, links: orderedLinks}),
 };
@@ -226,7 +245,7 @@ return { name: best.name.split('/').pop(), text: decodeSubText(data)};
 const subtitleSource = {
 manifest: {
 schema: 1, id: 'western-subs', name: '欧美字幕',
-version: '2', minimumHost: 1,
+version: '3', minimumHost: 1,
 domains: ['avsubtitles.com', 'api-shoulei-ssl.xunlei.com', 'geilijiasu.com', 'subtitlecat.com',
 ],
 languages: ['zh-Hans', 'zh-Hant', 'en', 'fr'],
@@ -236,20 +255,26 @@ homepage: 'https://avsubtitles.com',
 async search(hint, context) {
 const title = cleanTitle(hint);
 if (!title) return [];
-const titleWords = wordsOf(title);
+const info = titleInfo(title);
 const [av, xl, sc] = await Promise.all([
-within(safe(() => searchAvsub(title, titleWords)), 10000),
-within(safe(() => searchXunlei(title, titleWords)), 8000),
-within(safe(() => searchSubcat(title, titleWords)), 12000),
+within(safe(() => searchAvsub(title, info)), 10000),
+within(safe(() => searchXunlei(title, info)), 8000),
+within(safe(() => searchSubcat(title, info)), 12000),
 ]);
 const srcRank = t => t.startsWith('[AVSubtitles]')? 0: t.startsWith('[迅雷]')? 1: t.startsWith('[SubtitleCat]')? 2: 3;
+// 严格精确匹配（Wilson 要求）：副标题关键词必须命中，同系列其他片、站方别名
+// （如 Indecent Wives 对 Uninhibited Wives）全部丢弃，宁可搜不到不要错片字幕。
+// 精确中文 > 精确英文：fileMatch(+100) 顶到其他源模糊结果前面，downloads 分档保中文在前。
 const sorted = [...av,...xl,...sc]
-.sort((a, b) => langRank(a.language) - langRank(b.language)
+.sort((a, b) => (b.exact - a.exact) || langRank(a.language) - langRank(b.language)
 || (b.rel || 0) - (a.rel || 0) || srcRank(a.title) - srcRank(b.title));
-// 中文全保留，非中文最多 8 条
-const zh = sorted.filter(c => langRank(c.language) <= 1);
-const other = sorted.filter(c => langRank(c.language) > 1).slice(0, 8);
-return [...zh,...other].slice(0, 20).map(({ rel,...c}) => c);
+const exact = sorted.filter(c => c.exact);
+return exact.slice(0, 20).map(({ rel, exact: isEx,...c}) => ({
+...c,
+fileMatch: isEx || undefined,
+downloads: isEx? (langRank(c.language) <= 1? 100000: 1000)
+: langRank(c.language) === 0? 10000: langRank(c.language) === 1? 1000: undefined,
+}));
 },
 
 async resolve(candidate, context) {
