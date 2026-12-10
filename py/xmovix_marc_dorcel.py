@@ -173,6 +173,32 @@ _STOCKINGS = {
 }
 
 
+# 2026-12-10 新增：OL 系列（office+secretary 标签合并去重 22 部，剔除 Marc Dorcel 7 部）
+# 站内无厂商分类的 11 部归「其他厂商」；列表为快照，详情/播放实时抓站
+_OL = {
+ 'Wicked Pictures': [
+  ('Secret Admirer','https://xmovix.net/en/movies/wicked-pictures/2588-secret-admirer-2011.html','https://xmovix.net/uploads/posts/2020-07/1595227052_c0369f39fe.webp'),
+  ('My Secretary The Slut','https://xmovix.net/en/movies/hd-720p/1409-my-secretary-the-slut.html','https://xmovix.net/uploads/posts/2019-09/1568545885_my-secretary-the-slut.webp'),
+  ('Co-Workers Gone Bad','https://xmovix.net/en/movies/s-perevodom/978-co-workers-gone-bad.html','https://xmovix.net/uploads/posts/2019-05/1558595301_14652736.webp'),
+ ],
+ 'Digital Playground': [
+  ('Cheater','https://xmovix.net/en/movies/hd-1080p/7288-cheater.html','https://xmovix.net/uploads/posts/2023-09/thumbs/cheater.webp'),
+ ],
+ '其他厂商': [
+  ('Spicy Office Temptations','https://xmovix.net/en/movies/hd-1080p/8915-spicy-office-temptations.html','https://xmovix.net/uploads/posts/2024-09/thumbs/spicy-office-temptations.webp'),
+  ('Fucking Hard Or Hardly Working','https://xmovix.net/en/porno-video/8095-fucking-hard-or-hardly-working.html','https://xmovix.net/uploads/posts/2024-03/fucking-hard-or-hardly-working.webp'),
+  ('A Most Wicked Workplace','https://xmovix.net/en/movies/hd-1080p/7915-a-most-wicked-workplace.html','https://xmovix.net/uploads/posts/2024-02/thumbs/a-most-wicked-workplace.webp'),
+  ('MILFs @ Work','https://xmovix.net/en/movies/hd-720p/7767-milfs-work.html','https://xmovix.net/uploads/posts/2024-01/thumbs/milfs-work.webp'),
+  ('Office Stuffings','https://xmovix.net/en/movies/hd-720p/7553-office-stuffings.html','https://xmovix.net/uploads/posts/2023-11/thumbs/office-stuffings.webp'),
+  ('Secretaries In High Heels And Glasses 2','https://xmovix.net/en/movies/hd-720p/7153-secretaries-in-high-heels-and-glasses-2.html','https://xmovix.net/uploads/posts/2023-08/thumbs/secretaries-in-heels-glasses-2.webp'),
+  ('Jobless','https://xmovix.net/en/movies/3713-jobless-2017.html','https://xmovix.net/uploads/posts/2021-08/thumbs/1630244427_jobless.webp'),
+  ('Tracy 20 ans La Stagiaire Libertine','https://xmovix.net/en/movies/hd-1080p/5668-tracy-20-ans-la-stagiaire-libertine.html','https://xmovix.net/uploads/posts/2022-10/thumbs/tracy-20-ans-la-stagiaire-libertine.webp'),
+  ('Office Nymphs 2','https://xmovix.net/en/movies/hd-720p/1473-office-nymphs-2-2017.html','https://xmovix.net/uploads/posts/2019-10/1570724834_office-nymphs-2.webp'),
+  ('Secretary Secrets','https://xmovix.net/en/movies/hd-720p/6975-secretary-secrets.html','https://xmovix.net/uploads/posts/2023-07/thumbs/secretary-secrets.webp'),
+  ('Ania Real Estate Agency Boss','https://xmovix.net/en/movies/hd-720p/2016-ania-real-estate-agency-boss.html','https://xmovix.net/uploads/posts/2020-01/1579637061_1577622243_ania-real-estate-agency-boss.webp'),
+ ],
+}
+
 class Spider(Spider):
     def getName(self): return "Marc Dorcel"
     def init(self, extend=""):
@@ -185,7 +211,7 @@ class Spider(Spider):
         self.mheaders = {"User-Agent": "Linux; Android 12; Pixel 3 XL) AppleWebKit/537.36 Chrome/98.0.4758.101 Mobile Safari/537.36"}
         # 直接分成 36 个分类，一页一个分类：点“第 20 页”就进第 20 页的 24 部，
         # 不再在列表里加“下一页”假条目（那条目没有真预览图，App 也不认）
-        self.fallback = [{"type_id": _CAT, "type_name": "Marc Dorcel 第1页"}] + [{"type_id": _CAT + "page/%d/" % n, "type_name": "Marc Dorcel 第%d页" % n} for n in range(2, 37)] + [{"type_id": "stockings:" + s, "type_name": "丝袜·" + s} for s in _STOCKINGS]
+        self.fallback = [{"type_id": _CAT, "type_name": "Marc Dorcel 第1页"}] + [{"type_id": _CAT + "page/%d/" % n, "type_name": "Marc Dorcel 第%d页" % n} for n in range(2, 37)] + [{"type_id": "stockings:" + s, "type_name": "丝袜·" + s} for s in _STOCKINGS] + [{"type_id": "ol:" + s, "type_name": "OL·" + s} for s in _OL]
         self._apply_extend(extend)
     def _apply_extend(self, extend):
         # extend 里传 cookie=cf_clearance=xxx; _cfuvid=yyy，或直接传 cf_clearance=xxx
@@ -343,11 +369,11 @@ class Spider(Spider):
     def homeVideoContent(self):
         return {"list": self._videos(self._cat_text(1))}
     def categoryContent(self, cid, pg, filter, ext):
-        if str(cid or "").startswith("stockings:"):
-            studio = str(cid).split(":", 1)[1]
-            films = _STOCKINGS.get(studio, [])
+        if str(cid or "").startswith(("stockings:", "ol:")):
+            kind, studio = str(cid).split(":", 1)
+            films = (_STOCKINGS if kind == "stockings" else _OL).get(studio, [])
             pg = int(pg or 1)
-            items = [{"vod_id": u, "vod_name": n, "vod_pic": p, "vod_remarks": studio + " 丝袜"} for n, u, p in films[(pg - 1) * 24:pg * 24]]
+            items = [{"vod_id": u, "vod_name": n, "vod_pic": p, "vod_remarks": studio + (" 丝袜" if kind == "stockings" else " OL")} for n, u, p in films[(pg - 1) * 24:pg * 24]]
             return {"page": pg, "pagecount": (len(films) + 23) // 24, "limit": 24, "total": len(films), "list": items}
         # 分类就是页码：cid 是 /en/movies/marc_dorcel/ 就是第 1 页，
         # /en/movies/marc_dorcel/page/20/ 就是第 20 页；pg 参数也认，cid 优先
@@ -403,7 +429,7 @@ class Spider(Spider):
         actor = " ".join(dict.fromkeys([html.unescape(x).strip() for x in re.findall(r'/watch/name/[^"\']+["\'][^>]*>([^<]+)</a>', text)]))
         tags = " ".join(dict.fromkeys([html.unescape(x).strip() for x in re.findall(r'/tags/[^"\']+["\'][^>]*>([^<]+)</a>', text)]))
         remarks = " ".join([x for x in [year, area, dur, "Full HD" if "1080" in text or "Full HD" in text else "HD" if "720" in text else ""] if x])
-        return {"list": [{"vod_id": did, "vod_name": name, "vod_pic": pic, "vod_director": director, "vod_actor": actor, "vod_remarks": remarks, "vod_year": year, "vod_area": area, "vod_tag": tags, "vod_content": content or name, "vod_play_from": next((s + " 丝袜" for s, films in _STOCKINGS.items() for n, u, pic2 in films if u == did), "Marc Dorcel"), "vod_play_url": "#".join(["%s$%s" % (p, did) for p in _PLAYER_ORDER])}]}
+        return {"list": [{"vod_id": did, "vod_name": name, "vod_pic": pic, "vod_director": director, "vod_actor": actor, "vod_remarks": remarks, "vod_year": year, "vod_area": area, "vod_tag": tags, "vod_content": content or name, "vod_play_from": next((s + " " + label for data, label in ((_STOCKINGS, "丝袜"), (_OL, "OL")) for s, films in data.items() for n, u, pic2 in films if u == did), "Marc Dorcel"), "vod_play_url": "#".join(["%s$%s" % (p, did) for p in _PLAYER_ORDER])}]}
     def searchContentPage(self, key, quick, pg):
         pg = int(pg or 1)
         # 站搜 POST 到 m 站根目录会被 302 到桌面站，参数丢了就只剩首页；直接 POST 到桌面站的搜索地址
@@ -411,7 +437,7 @@ class Spider(Spider):
         url = base.rstrip("/") + "/index.php?do=search&subaction=search"
         text = self._post(url, {"do": "search", "subaction": "search", "story": key, "search_start": pg - 1, "result_from": (pg - 1) * 24 + 1})
         # 先查嵌入的其他厂商丝袜片，再查站搜并只保留 Marc Dorcel 的
-        out = [{"vod_id": u, "vod_name": n, "vod_pic": p, "vod_remarks": s + " 丝袜"} for s, films in _STOCKINGS.items() for n, u, p in films if str(key).lower() in n.lower()]
+        out = [{"vod_id": u, "vod_name": n, "vod_pic": p, "vod_remarks": s + " " + label} for data, label in ((_STOCKINGS, "丝袜"), (_OL, "OL")) for s, films in data.items() for n, u, p in films if str(key).lower() in n.lower()]
         for item in self._videos(text):
             if "Marc Dorcel" in self._get(item["vod_id"]):
                 out.append(item)
