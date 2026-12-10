@@ -111,15 +111,24 @@ token: JSON.stringify({ src: 'xunlei', url: x.url, name: x.name || 'subtitle.srt
 });
 }
 
-// SubtitleCat：按片名搜，条目名相关性过滤；resolve 时挑 zh-CN/zh-TW/en 的 srt
+// SubtitleCat：按片名搜。注意部分条目详情页还在但 srt 文件已失效（全 404），
+// 也有条目详情页根本没有 srt 链接；搜索阶段就进详情页验链接、按实际可用语言标注，
+// 无可用链接的条目直接丢，不把死候选丢给用户点。resolve 自己下载验证返回文本。
+function subcatLinkRank(u) {
+return /-zh-CN\.srt$/i.test(u)? 0: /-zh-TW\.srt$/i.test(u)? 1: /-en\.srt$/i.test(u)? 2: /-fr\.srt$/i.test(u)? 3: 4;
+}
+function subcatLinks(html) {
+const links = [...String(html || '').matchAll(/href="([^"]+\.srt)"/g)].map(x => unescapeHtml(x[1]));
+return [...new Set(links)].sort((a, b) => subcatLinkRank(a) - subcatLinkRank(b)).slice(0, 6);
+}
 async function searchSubcat(title, titleWords) {
 const r = await $http.get('https://www.subtitlecat.com/', { query: { search: title.toLowerCase()}, headers: { 'User-Agent': UA}});
 if (!r.ok) return [];
-const out = [];
+const entries = [];
 const seen = new Set();
 const link = /href="(subs\/\d+\/[^"]+\.html)"/g;
 let m;
-while ((m = link.exec(r.text)) && out.length < 5) {
+while ((m = link.exec(r.text)) && entries.length < 6) {
 const path = unescapeHtml(m[1]);
 if (seen.has(path)) continue;
 seen.add(path);
@@ -127,14 +136,37 @@ let name = path.split('/').pop().replace(/\.html$/, '');
 try { name = decodeURIComponent(name);} catch {}
 const rel = relevance(titleWords, name);
 if (rel < 0.6) continue;
-const language = /zh[-_.]?tw|繁/i.test(name)? 'zh-Hant': /简体|中文|zh[-_.]?(cn|hans)|\.zh\b/i.test(name)? 'zh-Hans': /english|[-_.]en\b|preview-en/i.test(name)? 'en': '';
-out.push({
-id: 'subcat:' + path, rel, title: `[SubtitleCat] ${name}`, language, format: 'srt',
-downloads: zhBoost(language),
-token: JSON.stringify({ src: 'subcat', path}),
-});
+entries.push({ path, name, rel});
 }
-return out;
+const checked = await Promise.all(entries.map(async e => {
+try {
+let detailPath = e.path; try { detailPath = decodeURIComponent(e.path);} catch {}
+const page = await $http.get(encodeURI('https://www.subtitlecat.com/' + detailPath), { headers: { 'User-Agent': UA}});
+if (!page.ok) return null;
+const links = subcatLinks(page.text);
+if (!links.length) return null;
+// 链接在但文件可能已 404，逐个验到真能下的为止，死条目不进候选
+let best = '';
+for (const u of links.slice(0, 3)) {
+try {
+const abs = u.startsWith('http')? u: 'https://www.subtitlecat.com' + (u.startsWith('/')? u: '/' + u);
+const dl = await $http.get(encodeURI(abs), { headers: { 'User-Agent': UA}, encoding: 'iso-8859-1'});
+if (dl.ok && dl.text.includes('-->')) { best = u; break;}
+} catch {}
+}
+if (!best) return null;
+const orderedLinks = [best,...links.filter(u => u !== best)];
+const language = /-zh-CN\.srt$/i.test(best)? 'zh-Hans': /-zh-TW\.srt$/i.test(best)? 'zh-Hant'
+: /-en\.srt$/i.test(best)? 'en': /-fr\.srt$/i.test(best)? 'fr': '';
+const label = language === 'zh-Hans'? ' 中文': language === 'zh-Hant'? ' 繁體': language === 'en'? ' English': language === 'fr'? ' Français': '';
+return {
+id: 'subcat:' + e.path, rel: e.rel, title: `[SubtitleCat] ${e.name}${label}`, language, format: 'srt',
+downloads: zhBoost(language),
+token: JSON.stringify({ src: 'subcat', path: e.path, links: orderedLinks}),
+};
+} catch { return null;}
+}));
+return checked.filter(Boolean);
 }
 
 // zip/gz 解压（AVSubtitles zip 必须带会话 Cookie，app 带不上，脚本自己下自己解）
@@ -194,7 +226,7 @@ return { name: best.name.split('/').pop(), text: decodeSubText(data)};
 const subtitleSource = {
 manifest: {
 schema: 1, id: 'western-subs', name: '欧美字幕',
-version: '1', minimumHost: 1,
+version: '2', minimumHost: 1,
 domains: ['avsubtitles.com', 'api-shoulei-ssl.xunlei.com', 'geilijiasu.com', 'subtitlecat.com',
 ],
 languages: ['zh-Hans', 'zh-Hant', 'en', 'fr'],
@@ -208,7 +240,7 @@ const titleWords = wordsOf(title);
 const [av, xl, sc] = await Promise.all([
 within(safe(() => searchAvsub(title, titleWords)), 10000),
 within(safe(() => searchXunlei(title, titleWords)), 8000),
-within(safe(() => searchSubcat(title, titleWords)), 8000),
+within(safe(() => searchSubcat(title, titleWords)), 12000),
 ]);
 const srcRank = t => t.startsWith('[AVSubtitles]')? 0: t.startsWith('[迅雷]')? 1: t.startsWith('[SubtitleCat]')? 2: 3;
 const sorted = [...av,...xl,...sc]
@@ -226,15 +258,27 @@ if (t.src === 'xunlei') {
 return { url: t.url, name: t.name, format: 'srt', headers: { 'User-Agent': UA}};
 }
 if (t.src === 'subcat') {
+let links = Array.isArray(t.links)? t.links: [];
+if (!links.length) {
 let detailPath = t.path; try { detailPath = decodeURIComponent(t.path);} catch {}
 const page = await $http.get(encodeURI('https://www.subtitlecat.com/' + detailPath), { headers: { 'User-Agent': UA}});
 if (!page.ok) throw SubtitleError.from(page, 'SubtitleCat');
-const links = [...page.text.matchAll(/href="([^"]+\.srt)"/g)].map(x => unescapeHtml(x[1]));
-const pick = links.find(u => /-zh-CN\.srt$/i.test(u)) || links.find(u => /-zh-TW\.srt$/i.test(u))
-|| links.find(u => /-en\.srt$/i.test(u)) || links[0];
-if (!pick) throw new SubtitleError('downloadFailed', 'SubtitleCat 条目里没有 srt');
+links = subcatLinks(page.text);
+}
+if (!links.length) throw new SubtitleError('downloadFailed', 'SubtitleCat 条目里没有 srt');
+// 详情页列的语言文件可能已失效（404），逐个自己下载验证，拿到含时间轴的才返回文本
+for (const pick of links) {
 const url = pick.startsWith('http')? pick: 'https://www.subtitlecat.com' + (pick.startsWith('/')? pick: '/' + pick);
-return { url: encodeURI(url), name: decodeURIComponent(url.split('/').pop()), format: 'srt', headers: { 'User-Agent': UA}};
+try {
+const dl = await $http.get(encodeURI(url), { headers: { 'User-Agent': UA}, encoding: 'iso-8859-1'});
+if (!dl.ok) continue;
+const text = decodeSubText(latin1Bytes(dl.text));
+if (!text.includes('-->')) continue;
+let name = url.split('/').pop(); try { name = decodeURIComponent(name);} catch {}
+return { text, name, format: 'srt'};
+} catch {}
+}
+throw new SubtitleError('downloadFailed', 'SubtitleCat 字幕文件已失效');
 }
 if (t.src === 'avsub') {
 const detail = await $http.get('https://www.avsubtitles.com' + t.path, { headers: { 'User-Agent': UA}});
